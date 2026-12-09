@@ -1,0 +1,54 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * O tema escuro é só do painel admin — por isso color-scheme/fundo escuro
+ * ficam escopados em .admin-theme, e não no :root/body global. Antes disso
+ * estar escopado, o navegador aplicava os controles nativos (inputs de
+ * data, senha etc.) no esquema escuro em QUALQUER página, inclusive no
+ * dashboard claro do cliente — fazendo o seletor de data ficar praticamente
+ * invisível/sem resposta ao clique.
+ */
+:root {
+  color-scheme: light;
+}
+
+body {
+  background-color: #f6f6f8;
+  color: #18181b;
+}
+
+.admin-theme {
+  color-scheme: dark;
+  background-color: #0b0b0d;
+  color: #f2f2f3;
+  min-height: 100vh;
+}
+
+.card {
+  background-color: #141417;
+  border: 1px solid #232327;
+  border-radius: 12px;
+  padding: 20px;
+}
+
+.kpi-value {
+  font-size: 28px;
+  font-weight: 600;
+}
+
+.kpi-label {
+  font-size: 13px;
+  color: #8a8a8f;
+}
+
+.kpi-delta-up {
+  color: #5dcaa5;
+  font-size: 12px;
+}
+
+.kpi-delta-down {
+  color: #e24b4a;
+  font-size: 12px;
+}

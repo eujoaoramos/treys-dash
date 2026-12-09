@@ -1,0 +1,377 @@
+"use client";
+
+import { useMemo, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import type { Lead, LeadStage } from "@/types";
+import { STAGES } from "@/lib/leadsMock";
+import { createLead, updateLead, deleteLead } from "@/lib/leadsActions";
+
+const currency = (v: number) =>
+  `R$ ${v.toLocaleString("pt-BR", { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`;
+
+const dateFmt = (iso: string) =>
+  new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+
+function initials(name: string | null) {
+  if (!name) return "?";
+  const parts = name.trim().split(/\s+/);
+  return (parts[0]?.[0] || "") + (parts[1]?.[0] || "");
+}
+
+// paleta de fundo do avatar, escolhida pelo hash do nome — assim cada lead
+// sempre fica com a mesma cor, sem precisar guardar isso no banco
+const AVATAR_COLORS = ["#7f77dd", "#1d9e75", "#d85a30", "#378add", "#ef9f27", "#e5484d"];
+function avatarColor(name: string | null) {
+  if (!name) return AVATAR_COLORS[0];
+  let hash = 0;
+  for (let i = 0; i < name.length; i++) hash = (hash * 31 + name.charCodeAt(i)) >>> 0;
+  return AVATAR_COLORS[hash % AVATAR_COLORS.length];
+}
+
+function stageOf(id: string) {
+  return STAGES.find((s) => s.id === id) || STAGES[0];
+}
+
+function whatsappLink(phone: string | null) {
+  if (!phone) return null;
+  const digits = phone.replace(/\D/g, "");
+  if (!digits) return null;
+  return `https://wa.me/${digits}`;
+}
+
+type FormState = {
+  name: string;
+  phone: string;
+  email: string;
+  product: string;
+  origin: string;
+  responsavel: string;
+  stage: string;
+  value: string;
+};
+
+const emptyForm: FormState = {
+  name: "",
+  phone: "",
+  email: "",
+  product: "",
+  origin: "",
+  responsavel: "",
+  stage: "sem_atendimento",
+  value: "",
+};
+
+function leadToForm(lead: Lead): FormState {
+  return {
+    name: lead.name || "",
+    phone: lead.phone || "",
+    email: lead.email || "",
+    product: lead.product || "",
+    origin: lead.origin || "",
+    responsavel: lead.responsavel || "",
+    stage: lead.stage || "sem_atendimento",
+    value: lead.value != null ? String(lead.value) : "",
+  };
+}
+
+function formToFormData(form: FormState) {
+  const fd = new FormData();
+  Object.entries(form).forEach(([k, v]) => fd.set(k, v));
+  return fd;
+}
+
+export function LeadsBoard({
+  clientId,
+  basePath,
+  leads,
+}: {
+  clientId: string;
+  basePath: string;
+  leads: Lead[];
+}) {
+  const router = useRouter();
+  const [isPending, startTransition] = useTransition();
+  const [search, setSearch] = useState("");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [form, setForm] = useState<FormState>(emptyForm);
+  const [error, setError] = useState<string | null>(null);
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return leads;
+    return leads.filter((l) =>
+      [l.name, l.phone, l.email, l.product, l.responsavel].some((f) =>
+        (f || "").toLowerCase().includes(q)
+      )
+    );
+  }, [search, leads]);
+
+  const selected = leads.find((l) => l.id === selectedId) || null;
+
+  function openCreate() {
+    setForm(emptyForm);
+    setError(null);
+    setCreating(true);
+    setSelectedId(null);
+  }
+
+  function openLead(lead: Lead) {
+    setForm(leadToForm(lead));
+    setError(null);
+    setSelectedId(lead.id);
+    setCreating(false);
+  }
+
+  function closePanel() {
+    setSelectedId(null);
+    setCreating(false);
+    setError(null);
+  }
+
+  function handleSave() {
+    setError(null);
+    startTransition(async () => {
+      try {
+        if (creating) {
+          await createLead(clientId, basePath, formToFormData(form));
+        } else if (selected) {
+          await updateLead(selected.id, clientId, basePath, formToFormData(form));
+        }
+        closePanel();
+        router.refresh();
+      } catch (e: any) {
+        setError(e.message || "Erro ao salvar.");
+      }
+    });
+  }
+
+  function handleDelete() {
+    if (!selected) return;
+    if (!confirm(`Excluir o lead "${selected.name}"? Essa ação não pode ser desfeita.`)) return;
+    setError(null);
+    startTransition(async () => {
+      try {
+        await deleteLead(selected.id, clientId, basePath);
+        closePanel();
+        router.refresh();
+      } catch (e: any) {
+        setError(e.message || "Erro ao excluir.");
+      }
+    });
+  }
+
+  const wa = selected ? whatsappLink(selected.phone) : null;
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center gap-3">
+        <input
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Pesquisar por nome, telefone, e-mail ou produto…"
+          className="flex-1 max-w-sm rounded-xl border border-[#e4e4e7] bg-white px-3 py-2 text-sm text-[#18181b]"
+        />
+        <button
+          onClick={openCreate}
+          className="shrink-0 rounded-xl bg-[#18181b] px-4 py-2 text-sm font-medium text-white"
+        >
+          + Novo lead
+        </button>
+      </div>
+
+      <div className="space-y-2">
+        {filtered.map((lead) => {
+          const stage = stageOf(lead.stage);
+          return (
+            <button
+              key={lead.id}
+              onClick={() => openLead(lead)}
+              className="w-full flex items-center gap-4 rounded-2xl border border-[#e4e4e7] bg-white px-4 py-3 text-left transition hover:border-[#d4d4d8] hover:shadow-sm"
+            >
+              <div
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-semibold text-white uppercase"
+                style={{ backgroundColor: avatarColor(lead.name) }}
+              >
+                {initials(lead.name)}
+              </div>
+
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-sm font-medium text-[#18181b]">
+                  {lead.name || "(sem nome)"}
+                </div>
+                <div className="truncate text-xs text-[#71717a]">
+                  {lead.phone || "sem telefone"}
+                  {lead.email ? ` · ${lead.email}` : ""}
+                </div>
+              </div>
+
+              <div className="hidden min-w-0 flex-1 md:block">
+                <div className="truncate text-sm text-[#18181b]">{lead.product || "—"}</div>
+                <div className="truncate text-xs text-[#a1a1aa]">{lead.origin || ""}</div>
+              </div>
+
+              <div className="hidden shrink-0 text-xs text-[#a1a1aa] sm:block w-20">
+                {dateFmt(lead.created_at)}
+              </div>
+
+              <span
+                className="hidden shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium sm:inline-flex"
+                style={{ backgroundColor: `${stage.color}1a`, color: stage.color }}
+              >
+                <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: stage.color }} />
+                {stage.label}
+              </span>
+
+              <div className="w-24 shrink-0 text-right text-sm font-semibold text-[#18181b]">
+                {lead.value != null ? currency(lead.value) : "—"}
+              </div>
+            </button>
+          );
+        })}
+
+        {filtered.length === 0 && (
+          <div className="rounded-2xl border border-dashed border-[#e4e4e7] bg-white px-4 py-10 text-center text-sm text-[#a1a1aa]">
+            {leads.length === 0
+              ? "Nenhum lead cadastrado ainda. Clique em “+ Novo lead” pra começar."
+              : "Nenhum lead encontrado pra essa busca."}
+          </div>
+        )}
+      </div>
+
+      {(creating || selected) && (
+        <div className="fixed inset-0 z-50 flex justify-end bg-black/30" onClick={closePanel}>
+          <div
+            className="h-full w-full max-w-md overflow-y-auto bg-white p-6 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-lg font-semibold text-[#18181b]">
+                {creating ? "Novo lead" : "Editar lead"}
+              </h2>
+              <button onClick={closePanel} className="text-[#a1a1aa] hover:text-[#52525b]">
+                ✕
+              </button>
+            </div>
+
+            {wa && (
+              <a
+                href={wa}
+                target="_blank"
+                className="mb-4 flex items-center justify-center gap-2 rounded-xl bg-[#25d366] py-2 text-sm font-medium text-white"
+              >
+                Abrir no WhatsApp
+              </a>
+            )}
+
+            <div className="space-y-3">
+              <div>
+                <label className="mb-1 block text-xs text-[#71717a]">Nome</label>
+                <input
+                  value={form.name}
+                  onChange={(e) => setForm({ ...form, name: e.target.value })}
+                  className="w-full rounded-xl border border-[#e4e4e7] px-3 py-2 text-sm text-[#18181b]"
+                  placeholder="Nome do lead"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="mb-1 block text-xs text-[#71717a]">Telefone</label>
+                  <input
+                    value={form.phone}
+                    onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                    className="w-full rounded-xl border border-[#e4e4e7] px-3 py-2 text-sm text-[#18181b]"
+                    placeholder="+55 47 99999-0000"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs text-[#71717a]">E-mail</label>
+                  <input
+                    value={form.email}
+                    onChange={(e) => setForm({ ...form, email: e.target.value })}
+                    className="w-full rounded-xl border border-[#e4e4e7] px-3 py-2 text-sm text-[#18181b]"
+                    placeholder="lead@email.com"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs text-[#71717a]">Produto / Empreendimento</label>
+                <input
+                  value={form.product}
+                  onChange={(e) => setForm({ ...form, product: e.target.value })}
+                  className="w-full rounded-xl border border-[#e4e4e7] px-3 py-2 text-sm text-[#18181b]"
+                  placeholder="Qual produto esse lead quer"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs text-[#71717a]">Origem</label>
+                <input
+                  value={form.origin}
+                  onChange={(e) => setForm({ ...form, origin: e.target.value })}
+                  className="w-full rounded-xl border border-[#e4e4e7] px-3 py-2 text-sm text-[#18181b]"
+                  placeholder="Ex: Instagram · Formulário Instantâneo"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="mb-1 block text-xs text-[#71717a]">Responsável</label>
+                  <input
+                    value={form.responsavel}
+                    onChange={(e) => setForm({ ...form, responsavel: e.target.value })}
+                    className="w-full rounded-xl border border-[#e4e4e7] px-3 py-2 text-sm text-[#18181b]"
+                    placeholder="Quem está atendendo"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs text-[#71717a]">Valor do negócio (R$)</label>
+                  <input
+                    value={form.value}
+                    onChange={(e) => setForm({ ...form, value: e.target.value })}
+                    className="w-full rounded-xl border border-[#e4e4e7] px-3 py-2 text-sm text-[#18181b]"
+                    placeholder="0"
+                    inputMode="decimal"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs text-[#71717a]">Etapa</label>
+                <select
+                  value={form.stage}
+                  onChange={(e) => setForm({ ...form, stage: e.target.value })}
+                  className="w-full rounded-xl border border-[#e4e4e7] bg-white px-3 py-2 text-sm text-[#18181b]"
+                >
+                  {STAGES.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {error && <p className="mt-3 text-sm text-red-500">{error}</p>}
+
+            <div className="mt-5 flex items-center justify-between gap-2">
+              {!creating && (
+                <button
+                  onClick={handleDelete}
+                  disabled={isPending}
+                  className="text-sm text-red-500 underline disabled:opacity-50"
+                >
+                  Excluir lead
+                </button>
+              )}
+              <button
+                onClick={handleSave}
+                disabled={isPending}
+                className="ml-auto rounded-xl bg-[#18181b] px-5 py-2 text-sm font-medium text-white disabled:opacity-50"
+              >
+                {isPending ? "Salvando…" : "Salvar"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

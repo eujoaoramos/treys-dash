@@ -1,0 +1,68 @@
+import { redirect, notFound } from "next/navigation";
+export const dynamic = "force-dynamic";
+import { auth } from "@clerk/nextjs/server";
+import { supabaseAdmin } from "@/lib/supabase/admin";
+import { getDashboardData, getCampaignObjectives, mergeLeadFunnel } from "@/lib/metrics";
+import { DashboardView } from "@/components/dashboard/DashboardView";
+import { format, subDays } from "date-fns";
+
+export default async function PortalClientPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<{ since?: string; until?: string; objective?: string; view?: string; section?: string }>;
+}) {
+  const { slug } = await params;
+  const resolvedSearchParams = await searchParams;
+  const { userId } = await auth();
+  if (!userId) redirect("/portal/login");
+
+  const db = supabaseAdmin();
+  const { data: client } = await db.from("clients").select("*").eq("slug", slug).single();
+  if (!client) notFound();
+
+  const { data: link } = await db
+    .from("client_users")
+    .select("id")
+    .eq("user_id", userId)
+    .eq("client_id", client.id)
+    .maybeSingle();
+  if (!link) notFound();
+
+  const since = resolvedSearchParams.since || format(subDays(new Date(), 28), "yyyy-MM-dd");
+  const until = resolvedSearchParams.until || format(new Date(), "yyyy-MM-dd");
+  const objective = resolvedSearchParams.objective || "";
+  const view = resolvedSearchParams.view === "planilha" ? "planilha" : "funil";
+  const section =
+    resolvedSearchParams.section === "leads" || resolvedSearchParams.section === "crm" || resolvedSearchParams.section === "configuracoes"
+      ? (resolvedSearchParams.section as "leads" | "crm" | "configuracoes")
+      : "painel";
+
+  const [{ summary, breakdown, creatives, leads, videoTotals, campaignRows }, objectives] =
+    await Promise.all([
+      getDashboardData(client.id, since, until, objective || undefined),
+      getCampaignObjectives(client.id),
+    ]);
+  const fullSummary = mergeLeadFunnel(summary, leads);
+
+  return (
+    <DashboardView
+      client={client}
+      summary={fullSummary}
+      breakdown={breakdown}
+      creatives={creatives}
+      campaignRows={campaignRows}
+      videoTotals={videoTotals}
+      since={since}
+      until={until}
+      objective={objective}
+      view={view}
+      objectives={objectives}
+      section={section}
+      basePath={`/portal/${slug}`}
+      leads={leads}
+      showLogout
+    />
+  );
+}

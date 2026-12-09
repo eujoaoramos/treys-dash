@@ -95,6 +95,8 @@ export type Lead = {
   email: string | null;
   product: string | null;
   origin: string | null;
+  channel: string | null;
+  campaign_id: string | null;
   responsavel: string | null;
   stage: LeadStage;
   status: "novo" | "agendado" | "compareceu" | "venda" | "perdido";
@@ -116,3 +118,6 @@ export type DashboardSummary = {
   sales: number;
   revenue: number;
 };
+
+/** Campanha da Meta, pra escolher de onde veio um lead no CRM. */
+export type CampaignOption = { id: string; name: string | null; objective: string | null };

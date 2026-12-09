@@ -2,9 +2,10 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import type { Lead, LeadStage } from "@/types";
+import type { Lead, LeadStage, CampaignOption } from "@/types";
 import { STAGES } from "@/lib/leadsMock";
 import { createLead, updateLead, deleteLead } from "@/lib/leadsActions";
+import { LEAD_CHANNELS, channelLabel } from "@/lib/leadSources";
 
 const currency = (v: number) =>
   `R$ ${v.toLocaleString("pt-BR", { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`;
@@ -45,6 +46,8 @@ type FormState = {
   email: string;
   product: string;
   origin: string;
+  channel: string;
+  campaign_id: string;
   responsavel: string;
   stage: string;
   value: string;
@@ -56,6 +59,8 @@ const emptyForm: FormState = {
   email: "",
   product: "",
   origin: "",
+  channel: "",
+  campaign_id: "",
   responsavel: "",
   stage: "sem_atendimento",
   value: "",
@@ -68,6 +73,8 @@ function leadToForm(lead: Lead): FormState {
     email: lead.email || "",
     product: lead.product || "",
     origin: lead.origin || "",
+    channel: lead.channel || "",
+    campaign_id: lead.campaign_id || "",
     responsavel: lead.responsavel || "",
     stage: lead.stage || "sem_atendimento",
     value: lead.value != null ? String(lead.value) : "",
@@ -84,14 +91,25 @@ export function LeadsBoard({
   clientId,
   basePath,
   leads,
+  campaigns,
 }: {
   clientId: string;
   basePath: string;
   leads: Lead[];
+  campaigns: CampaignOption[];
 }) {
+  const campaignName = (id: string | null) =>
+    (id && campaigns.find((c) => c.id === id)?.name) || null;
+
+  // texto curto de origem pro card: "Instagram · Campanha X · detalhe"
+  const originText = (lead: Lead) =>
+    [channelLabel(lead.channel), campaignName(lead.campaign_id), lead.origin].filter(Boolean).join(" · ");
+
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [search, setSearch] = useState("");
+  const [channelFilter, setChannelFilter] = useState("");
+  const [campaignFilter, setCampaignFilter] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [form, setForm] = useState<FormState>(emptyForm);
@@ -99,13 +117,19 @@ export function LeadsBoard({
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return leads;
-    return leads.filter((l) =>
-      [l.name, l.phone, l.email, l.product, l.responsavel].some((f) =>
+    const byOrigin = leads.filter((l) => {
+      if (channelFilter === "__none__" ? !!l.channel : channelFilter && l.channel !== channelFilter) return false;
+      if (campaignFilter === "__none__" ? !!l.campaign_id : campaignFilter && l.campaign_id !== campaignFilter)
+        return false;
+      return true;
+    });
+    if (!q) return byOrigin;
+    return byOrigin.filter((l) =>
+      [l.name, l.phone, l.email, l.product, l.responsavel, originText(l)].some((f) =>
         (f || "").toLowerCase().includes(q)
       )
     );
-  }, [search, leads]);
+  }, [search, channelFilter, campaignFilter, leads, campaigns]);
 
   const selected = leads.find((l) => l.id === selectedId) || null;
 
@@ -165,16 +189,49 @@ export function LeadsBoard({
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Pesquisar por nome, telefone, e-mail ou produto…"
-          className="flex-1 max-w-sm rounded-xl border border-[#e4e4e7] bg-white px-3 py-2 text-sm text-[#18181b]"
+          className="h-11 w-full rounded-xl border border-[#e4e4e7] bg-white px-3 text-sm text-[#18181b] md:h-auto md:max-w-sm md:flex-1 md:py-2"
         />
+        <select
+          value={channelFilter}
+          onChange={(e) => setChannelFilter(e.target.value)}
+          aria-label="Filtrar por origem"
+          className="h-11 min-w-0 flex-1 rounded-xl border border-[#e4e4e7] bg-white px-3 text-sm text-[#18181b] md:h-auto md:flex-none md:py-2"
+        >
+          <option value="">Todas as origens</option>
+          {LEAD_CHANNELS.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.label}
+            </option>
+          ))}
+          <option value="__none__">Origem não informada</option>
+        </select>
+        <select
+          value={campaignFilter}
+          onChange={(e) => setCampaignFilter(e.target.value)}
+          aria-label="Filtrar por campanha"
+          className="h-11 min-w-0 flex-1 truncate rounded-xl border border-[#e4e4e7] bg-white px-3 text-sm text-[#18181b] md:h-auto md:max-w-[240px] md:flex-none md:py-2"
+        >
+          <option value="">Todas as campanhas</option>
+          {campaigns.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name || "(sem nome)"}
+            </option>
+          ))}
+          <option value="__none__">Sem campanha / orgânico</option>
+        </select>
+        {(channelFilter || campaignFilter) && (
+          <span className="text-xs text-[#71717a]">
+            {filtered.length} de {leads.length} lead(s)
+          </span>
+        )}
         <button
           onClick={openCreate}
-          className="shrink-0 rounded-xl bg-[#18181b] px-4 py-2 text-sm font-medium text-white"
+          className="h-11 w-full shrink-0 rounded-xl bg-[#18181b] px-4 text-sm font-medium text-white md:ml-auto md:h-auto md:w-auto md:py-2"
         >
           + Novo lead
         </button>
@@ -208,7 +265,7 @@ export function LeadsBoard({
 
               <div className="hidden min-w-0 flex-1 md:block">
                 <div className="truncate text-sm text-[#18181b]">{lead.product || "—"}</div>
-                <div className="truncate text-xs text-[#a1a1aa]">{lead.origin || ""}</div>
+                <div className="truncate text-xs text-[#a1a1aa]">{originText(lead)}</div>
               </div>
 
               <div className="hidden shrink-0 text-xs text-[#a1a1aa] sm:block w-20">
@@ -303,13 +360,45 @@ export function LeadsBoard({
                   placeholder="Qual produto esse lead quer"
                 />
               </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="mb-1 block text-xs text-[#71717a]">Canal de origem</label>
+                  <select
+                    value={form.channel}
+                    onChange={(e) => setForm({ ...form, channel: e.target.value })}
+                    className="w-full rounded-xl border border-[#e4e4e7] bg-white px-3 py-2 text-sm text-[#18181b]"
+                  >
+                    <option value="">Não informado</option>
+                    {LEAD_CHANNELS.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs text-[#71717a]">Campanha (Meta)</label>
+                  <select
+                    value={form.campaign_id}
+                    onChange={(e) => setForm({ ...form, campaign_id: e.target.value })}
+                    className="w-full rounded-xl border border-[#e4e4e7] bg-white px-3 py-2 text-sm text-[#18181b]"
+                  >
+                    <option value="">Nenhuma / orgânico</option>
+                    {campaigns.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name || "(sem nome)"}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
               <div>
-                <label className="mb-1 block text-xs text-[#71717a]">Origem</label>
+                <label className="mb-1 block text-xs text-[#71717a]">Detalhe da origem (opcional)</label>
                 <input
                   value={form.origin}
                   onChange={(e) => setForm({ ...form, origin: e.target.value })}
                   className="w-full rounded-xl border border-[#e4e4e7] px-3 py-2 text-sm text-[#18181b]"
-                  placeholder="Ex: Instagram · Formulário Instantâneo"
+                  placeholder="Ex: Formulário instantâneo, anúncio do vídeo da fachada"
                 />
               </div>
               <div className="grid grid-cols-2 gap-3">

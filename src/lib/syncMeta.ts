@@ -141,8 +141,7 @@ async function syncAccount(
   const ads = await fetchAdsWithCreatives(acc.meta_account_id, since, until);
   const creativeRows = ads.map((ad) => {
     const spend = parseFloat(ad.insights?.data?.[0]?.spend || "0");
-    const leadAction = ad.insights?.data?.[0]?.actions?.find((a) => a.action_type === "lead");
-    const leads = leadAction ? parseInt(leadAction.value, 10) : 0;
+    const leads = extractLeadCount(ad.insights?.data?.[0] || {});
     return {
       client_id: acc.client_id,
       ad_account_id: acc.id,

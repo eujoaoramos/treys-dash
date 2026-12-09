@@ -18,7 +18,7 @@ export function VideoFunnel({
   const max = Math.max(1, p25);
 
   return (
-    <div className="rounded-2xl border border-[#e4e4e7] bg-white p-5">
+    <div className="rounded-2xl border border-[#e4e4e7] bg-white p-4 md:p-5">
       <div className="text-sm text-[#71717a] mb-4">Funil de vídeo</div>
       <div className="space-y-3">
         {steps.map((s) => (

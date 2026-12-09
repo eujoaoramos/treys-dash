@@ -52,3 +52,22 @@ body {
   color: #e24b4a;
   font-size: 12px;
 }
+
+/* painel de filtros do celular subindo de baixo */
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

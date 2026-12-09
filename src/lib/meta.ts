@@ -83,12 +83,22 @@ export async function fetchDailyInsights(
   return json.data as MetaInsightsRow[];
 }
 
-/** Extrai a contagem de "leads" de dentro do array `actions` de um insight. */
-export function extractLeadCount(row: MetaInsightsRow): number {
+/**
+ * Extrai a contagem de "leads" de dentro do array `actions` de um insight:
+ * cadastros (formulário instantâneo / pixel) + conversas iniciadas por
+ * mensagem (WhatsApp, Messenger e Direct do Instagram — a Meta junta os três
+ * na mesma métrica).
+ */
+export function extractLeadCount(row: { actions?: { action_type: string; value: string }[] }): number {
   const leadAction = row.actions?.find(
     (a) => a.action_type === "lead" || a.action_type === "onsite_conversion.lead_grouped"
   );
-  return leadAction ? parseInt(leadAction.value, 10) : 0;
+  const conversationAction = row.actions?.find(
+    (a) => a.action_type === "onsite_conversion.messaging_conversation_started_7d"
+  );
+  const leads = leadAction ? parseInt(leadAction.value, 10) : 0;
+  const conversations = conversationAction ? parseInt(conversationAction.value, 10) : 0;
+  return leads + conversations;
 }
 
 export type MetaBreakdownRow = {

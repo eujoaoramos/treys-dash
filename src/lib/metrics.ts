@@ -1,5 +1,6 @@
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import type { DashboardSummary, MetricsBreakdown, AdCreative, Lead, CampaignRow } from "@/types";
+import type { DashboardSummary, MetricsBreakdown, AdCreative, Lead, CampaignRow, CampaignOption } from "@/types";
+import { FUNNEL_SCHEDULED, FUNNEL_ATTENDED, FUNNEL_SALE } from "@/lib/leadSources";
 
 export { objectiveLabel } from "@/lib/objectives";
 
@@ -15,22 +16,27 @@ export async function getDashboardData(
   clientId: string,
   since: string,
   until: string,
-  objective?: string
+  objective?: string,
+  campaign?: string
 ) {
   const db = supabaseAdmin();
 
+  // Com filtro de objetivo e/ou campanha, as métricas saem da tabela por
+  // campanha; sem filtro, da tabela da conta inteira.
   let campaignIds: string[] | null = null;
-  if (objective) {
-    const { data: campaigns } = await db
-      .from("campaigns")
-      .select("id")
-      .eq("client_id", clientId)
-      .eq("objective", objective);
+  let metaCampaignIds: string[] = [];
+  if (objective || campaign) {
+    let q = db.from("campaigns").select("id, meta_campaign_id").eq("client_id", clientId);
+    if (objective) q = q.eq("objective", objective);
+    if (campaign) q = q.eq("id", campaign);
+    const { data: campaigns } = await q;
     campaignIds = (campaigns || []).map((c) => c.id);
+    metaCampaignIds = (campaigns || []).map((c) => c.meta_campaign_id);
   }
+  const filtered = campaignIds !== null;
 
-  const [dailyResult, { data: breakdown }, creativesResult, { data: leads }] = await Promise.all([
-    objective
+  const [dailyResult, { data: breakdown }, creativesResult, { data: leads }, { data: campaignList }] = await Promise.all([
+    filtered
       ? db
           .from("metrics_daily_campaign")
           .select("*")
@@ -51,12 +57,12 @@ export async function getDashboardData(
       .eq("client_id", clientId)
       .gte("date", since)
       .lte("date", until),
-    objective
+    filtered
       ? db
           .from("ad_creatives")
           .select("*")
           .eq("client_id", clientId)
-          .eq("campaign_objective", objective)
+          .in("meta_campaign_id", metaCampaignIds.length ? metaCampaignIds : ["__none__"])
           .order("spend", { ascending: false })
           .limit(10)
       : db
@@ -65,7 +71,8 @@ export async function getDashboardData(
           .eq("client_id", clientId)
           .order("spend", { ascending: false })
           .limit(10),
-    db.from("leads").select("*").eq("client_id", clientId),
+    db.from("leads").select("*").eq("client_id", clientId).order("created_at", { ascending: false }),
+    db.from("campaigns").select("id, name, objective").eq("client_id", clientId).order("name"),
   ]);
 
   const daily = dailyResult.data;
@@ -83,13 +90,26 @@ export async function getDashboardData(
     { p25: 0, p50: 0, p75: 0, p95: 0 }
   );
 
-  const campaignRows = await getCampaignRows(clientId, since, until, objective);
+  const campaignRows = await getCampaignRows(clientId, since, until, objective, campaign);
+
+  // série diária (soma das contas/campanhas por dia) pro gráfico de leads no tempo
+  const byDay = new Map<string, { date: string; leads: number; spend: number }>();
+  for (const row of daily || []) {
+    const d = byDay.get(row.date) || { date: row.date, leads: 0, spend: 0 };
+    d.leads += row.leads;
+    d.spend += Number(row.spend);
+    byDay.set(row.date, d);
+  }
+  const dailySeries = Array.from(byDay.values()).sort((a, b) => a.date.localeCompare(b.date));
 
   return {
     summary,
     breakdown: (breakdown || []) as MetricsBreakdown[],
     creatives: (creatives || []) as AdCreative[],
     leads: (leads || []) as Lead[],
+    campaigns: (campaignList || []) as CampaignOption[],
+    objectiveCampaignIds: campaignIds,
+    dailySeries,
     videoTotals,
     campaignRows,
   };
@@ -100,12 +120,14 @@ export async function getCampaignRows(
   clientId: string,
   since: string,
   until: string,
-  objective?: string
+  objective?: string,
+  campaign?: string
 ): Promise<CampaignRow[]> {
   const db = supabaseAdmin();
 
   let campaignsQuery = db.from("campaigns").select("id, name, objective").eq("client_id", clientId);
   if (objective) campaignsQuery = campaignsQuery.eq("objective", objective);
+  if (campaign) campaignsQuery = campaignsQuery.eq("id", campaign);
   const { data: campaigns } = await campaignsQuery;
   if (!campaigns || campaigns.length === 0) return [];
 
@@ -180,14 +202,44 @@ function summarize(daily: any[]): DashboardSummary {
   };
 }
 
-/** Combina os totais de leads (Imobilead) no resumo já calculado a partir da Meta. */
-export function mergeLeadFunnel(summary: DashboardSummary, leads: Lead[]): DashboardSummary {
-  const scheduled = leads.filter((l) => ["agendado", "compareceu", "venda"].includes(l.status)).length;
-  const attended = leads.filter((l) => ["compareceu", "venda"].includes(l.status)).length;
-  const sales = leads.filter((l) => l.status === "venda").length;
-  const revenue = leads
-    .filter((l) => l.status === "venda")
-    .reduce((sum, l) => sum + (l.value || 0), 0);
+export type CrmLeadFilter = {
+  since: string;
+  until: string;
+  campaignIds?: string[] | null;
+  channel?: string;
+};
 
-  return { ...summary, scheduled, attended, sales, revenue };
+/**
+ * Leads do CRM que entram no painel: criados no período e, se houver filtro,
+ * da campanha/objetivo e do canal escolhidos.
+ */
+export function filterCrmLeads(leads: Lead[], opts: CrmLeadFilter): Lead[] {
+  return leads.filter((l) => {
+    const day = l.created_at.slice(0, 10);
+    if (day < opts.since || day > opts.until) return false;
+    if (opts.campaignIds && !(l.campaign_id && opts.campaignIds.includes(l.campaign_id))) return false;
+    if (opts.channel && l.channel !== opts.channel) return false;
+    return true;
+  });
+}
+
+/**
+ * Combina os leads do CRM no resumo já calculado a partir da Meta: os degraus
+ * Agendaram / Compareceram / Vendas vêm da etapa (stage) de cada lead no CRM.
+ * Só contam leads criados dentro do período escolhido e, se houver filtro de
+ * objetivo, só os ligados a campanhas desse objetivo.
+ */
+export function mergeLeadFunnel(
+  summary: DashboardSummary,
+  leads: Lead[],
+  opts: CrmLeadFilter
+): DashboardSummary {
+  const inPeriod = filterCrmLeads(leads, opts);
+
+  const scheduled = inPeriod.filter((l) => FUNNEL_SCHEDULED.includes(l.stage)).length;
+  const attended = inPeriod.filter((l) => FUNNEL_ATTENDED.includes(l.stage)).length;
+  const salesLeads = inPeriod.filter((l) => FUNNEL_SALE.includes(l.stage));
+  const revenue = salesLeads.reduce((sum, l) => sum + (Number(l.value) || 0), 0);
+
+  return { ...summary, scheduled, attended, sales: salesLeads.length, revenue };
 }

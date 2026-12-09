@@ -3,11 +3,17 @@
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { useState, useTransition } from "react";
 import { syncClientNow } from "@/lib/dashboardActions";
+import { LEAD_CHANNELS } from "@/lib/leadSources";
+import type { CampaignOption } from "@/types";
+import { NavIcon } from "./NavIcon";
 
 export function FilterBar({
   since,
   until,
   objective,
+  campaign = "",
+  channel = "",
+  campaigns = [],
   view,
   objectives,
   clientId,
@@ -16,6 +22,9 @@ export function FilterBar({
   since: string;
   until: string;
   objective: string;
+  campaign?: string;
+  channel?: string;
+  campaigns?: CampaignOption[];
   view: string;
   objectives: { value: string; label: string }[];
   clientId: string;
@@ -27,6 +36,7 @@ export function FilterBar({
   const [isPending, startTransition] = useTransition();
   const [syncing, setSyncing] = useState(false);
   const [syncMsg, setSyncMsg] = useState<string | null>(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
 
   async function handleSync() {
     setSyncing(true);
@@ -54,15 +64,22 @@ export function FilterBar({
     });
   }
 
-  return (
-    <div className="flex flex-wrap items-center gap-3 mb-6">
-      <div className="flex items-center gap-2 rounded-xl border border-[#e4e4e7] bg-white px-3 py-2 text-sm">
+  const activeCount = [objective, campaign, channel].filter(Boolean).length;
+  const selectCls =
+    "h-11 w-full rounded-xl border border-[#e4e4e7] bg-white px-3 text-sm text-[#18181b] md:h-auto md:w-auto md:py-2";
+
+  // Os mesmos controles servem pras duas versões: em linha no desktop e
+  // dentro do painel de baixo no celular.
+  const controls = (
+    <>
+      <div className="flex h-11 items-center gap-2 rounded-xl border border-[#e4e4e7] bg-white px-3 text-sm md:h-auto md:py-2">
         <input
           type="date"
           value={since}
           max={until}
           onChange={(e) => updateParams({ since: e.target.value })}
-          className="bg-transparent outline-none text-[#18181b]"
+          aria-label="Data inicial"
+          className="min-w-0 flex-1 bg-transparent text-[#18181b] outline-none"
         />
         <span className="text-[#a1a1aa]">até</span>
         <input
@@ -70,14 +87,16 @@ export function FilterBar({
           value={until}
           min={since}
           onChange={(e) => updateParams({ until: e.target.value })}
-          className="bg-transparent outline-none text-[#18181b]"
+          aria-label="Data final"
+          className="min-w-0 flex-1 bg-transparent text-[#18181b] outline-none"
         />
       </div>
 
       <select
         value={objective}
-        onChange={(e) => updateParams({ objective: e.target.value })}
-        className="rounded-xl border border-[#e4e4e7] bg-white px-3 py-2 text-sm text-[#18181b]"
+        onChange={(e) => updateParams({ objective: e.target.value, campaign: "" })}
+        aria-label="Objetivo"
+        className={selectCls}
       >
         <option value="">Todos os objetivos</option>
         {objectives.map((o) => (
@@ -87,40 +106,152 @@ export function FilterBar({
         ))}
       </select>
 
-      <div className="md:ml-auto flex items-center rounded-xl border border-[#e4e4e7] bg-white p-1 text-sm">
-        <button
-          type="button"
-          onClick={() => updateParams({ view: "" })}
-          className={`px-3 py-1.5 rounded-lg transition ${
-            view !== "planilha" ? "bg-[#18181b] text-white" : "text-[#52525b]"
-          }`}
-        >
-          Funil
-        </button>
-        <button
-          type="button"
-          onClick={() => updateParams({ view: "planilha" })}
-          className={`px-3 py-1.5 rounded-lg transition ${
-            view === "planilha" ? "bg-[#18181b] text-white" : "text-[#52525b]"
-          }`}
-        >
-          Planilha
-        </button>
-      </div>
+      <select
+        value={campaign}
+        onChange={(e) => updateParams({ campaign: e.target.value })}
+        aria-label="Campanha"
+        className={`${selectCls} truncate md:max-w-[260px]`}
+        title="Filtra métricas da Meta e leads do CRM por campanha"
+      >
+        <option value="">Todas as campanhas</option>
+        {campaigns
+          .filter((c) => !objective || c.objective === objective)
+          .map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name || "(sem nome)"}
+            </option>
+          ))}
+      </select>
 
+      <select
+        value={channel}
+        onChange={(e) => updateParams({ channel: e.target.value })}
+        aria-label="Origem do lead"
+        className={selectCls}
+        title="Filtra os leads cadastrados no CRM pela origem"
+      >
+        <option value="">Todas as origens</option>
+        {LEAD_CHANNELS.map((c) => (
+          <option key={c.id} value={c.id}>
+            {c.label}
+          </option>
+        ))}
+      </select>
+    </>
+  );
+
+  const viewToggle = (
+    <div className="flex items-center rounded-xl border border-[#e4e4e7] bg-white p-1 text-sm">
       <button
         type="button"
-        onClick={handleSync}
-        disabled={syncing}
-        title="Busca os dados mais recentes direto da Meta agora"
-        className="flex items-center gap-2 rounded-xl border border-[#e4e4e7] bg-white px-3 py-2 text-sm font-medium text-[#18181b] disabled:opacity-50"
+        onClick={() => updateParams({ view: "" })}
+        className={`min-h-9 rounded-lg px-3 transition ${
+          view !== "planilha" ? "bg-[#18181b] text-white" : "text-[#52525b]"
+        }`}
       >
-        <span className={syncing ? "animate-spin" : ""}>↻</span>
-        {syncing ? "Atualizando…" : "Atualizar dados"}
+        Funil
       </button>
-
-      {isPending && <span className="text-xs text-[#a1a1aa]">Atualizando…</span>}
-      {syncMsg && <span className="text-xs text-[#71717a]">{syncMsg}</span>}
+      <button
+        type="button"
+        onClick={() => updateParams({ view: "planilha" })}
+        className={`min-h-9 rounded-lg px-3 transition ${
+          view === "planilha" ? "bg-[#18181b] text-white" : "text-[#52525b]"
+        }`}
+      >
+        Planilha
+      </button>
     </div>
   );
+
+  return (
+    <div className="mb-6">
+      {/* Celular: botão de filtros + alternador + atualizar */}
+      <div className="flex items-center gap-2 md:hidden">
+        <button
+          type="button"
+          onClick={() => setSheetOpen(true)}
+          className="flex h-11 items-center gap-2 rounded-xl border border-[#e4e4e7] bg-white px-3 text-sm font-medium text-[#18181b]"
+        >
+          <NavIcon name="filtros" className="h-[18px] w-[18px]" />
+          Filtros
+          {activeCount > 0 && (
+            <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-[#7f77dd] px-1.5 text-[11px] text-white">
+              {activeCount}
+            </span>
+          )}
+        </button>
+        <div className="ml-auto">{viewToggle}</div>
+        <button
+          type="button"
+          onClick={handleSync}
+          disabled={syncing}
+          aria-label="Atualizar dados da Meta"
+          title="Busca os dados mais recentes direto da Meta agora"
+          className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#e4e4e7] bg-white text-[#18181b] disabled:opacity-50"
+        >
+          <span className={syncing ? "animate-spin" : ""}>↻</span>
+        </button>
+      </div>
+      <p className="mt-2 text-xs text-[#a1a1aa] md:hidden">
+        {formatRange(since, until)}
+        {isPending && " · atualizando…"}
+        {syncMsg && ` · ${syncMsg}`}
+      </p>
+
+      {/* Desktop/tablet: tudo em linha */}
+      <div className="hidden flex-wrap items-center gap-3 md:flex">
+        {controls}
+        <div className="flex items-center gap-3 md:ml-auto">
+          {viewToggle}
+          <button
+            type="button"
+            onClick={handleSync}
+            disabled={syncing}
+            title="Busca os dados mais recentes direto da Meta agora"
+            className="flex items-center gap-2 rounded-xl border border-[#e4e4e7] bg-white px-3 py-2 text-sm font-medium text-[#18181b] disabled:opacity-50"
+          >
+            <span className={syncing ? "animate-spin" : ""}>↻</span>
+            {syncing ? "Atualizando…" : "Atualizar dados"}
+          </button>
+        </div>
+        {isPending && <span className="text-xs text-[#a1a1aa]">Atualizando…</span>}
+        {syncMsg && <span className="text-xs text-[#71717a]">{syncMsg}</span>}
+      </div>
+
+      {/* Painel de filtros (celular), abre de baixo pra cima */}
+      {sheetOpen && (
+        <div className="fixed inset-0 z-50 md:hidden" role="dialog" aria-modal="true" aria-label="Filtros">
+          <div className="absolute inset-0 bg-black/30" onClick={() => setSheetOpen(false)} />
+          <div className="absolute inset-x-0 bottom-0 max-h-[85vh] overflow-y-auto rounded-t-3xl bg-[#f6f6f8] px-4 pb-[calc(env(safe-area-inset-bottom)+16px)] pt-3 shadow-2xl animate-[sheet-up_.22s_ease-out]">
+            <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-[#d4d4d8]" />
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-base font-semibold">Filtros</h2>
+              {activeCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => updateParams({ objective: "", campaign: "", channel: "" })}
+                  className="text-sm text-[#564fc2]"
+                >
+                  Limpar
+                </button>
+              )}
+            </div>
+            <div className="flex flex-col gap-3">{controls}</div>
+            <button
+              type="button"
+              onClick={() => setSheetOpen(false)}
+              className="mt-5 h-12 w-full rounded-xl bg-[#18181b] text-sm font-medium text-white"
+            >
+              {isPending ? "Atualizando…" : "Ver resultados"}
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function formatRange(since: string, until: string) {
+  const f = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+  return `${f(since)} – ${f(until)}`;
 }

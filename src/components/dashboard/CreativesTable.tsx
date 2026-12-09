@@ -3,7 +3,7 @@ import { objectiveLabel } from "@/lib/objectives";
 
 export function CreativesTable({ creatives }: { creatives: AdCreative[] }) {
   return (
-    <div className="rounded-2xl border border-[#e4e4e7] bg-white p-5">
+    <div className="rounded-2xl border border-[#e4e4e7] bg-white p-4 md:p-5">
       <div className="text-sm text-[#71717a] mb-3">Anúncios</div>
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
         {creatives.map((ad) => (

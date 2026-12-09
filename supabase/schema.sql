@@ -148,7 +148,9 @@ create table if not exists leads (
   phone text,                           -- usado no botão "Abrir no WhatsApp"
   email text,
   product text,                         -- produto/empreendimento vinculado ao lead
-  origin text,                          -- de onde veio: campanha, WhatsApp iniciado, etc.
+  origin text,                          -- detalhe livre da origem (ex: Formulário instantâneo)
+  channel text,                         -- instagram | facebook | whatsapp | site | indicacao | outro
+  campaign_id uuid references campaigns(id) on delete set null, -- campanha da Meta que trouxe o lead
   responsavel text,                     -- quem está atendendo
   stage text not null default 'sem_atendimento', -- etapa do funil do CRM (ver STAGES no app)
   status text not null default 'novo', -- novo | agendado | compareceu | venda | perdido (funil de métricas)

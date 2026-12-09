@@ -16,23 +16,28 @@ import type { MetricsBreakdown } from "@/types";
 
 const CATEGORY_COLORS = ["#7f77dd", "#1d9e75", "#d85a30", "#378add", "#ef9f27"];
 
-function aggregate(rows: MetricsBreakdown[], dimension: string) {
+function aggregate(rows: MetricsBreakdown[], dimension: string, metric: "leads" | "impressions") {
   const map = new Map<string, number>();
   for (const r of rows.filter((r) => r.dimension === dimension)) {
-    map.set(r.dimension_value, (map.get(r.dimension_value) || 0) + r.impressions);
+    map.set(r.dimension_value, (map.get(r.dimension_value) || 0) + Number(r[metric] || 0));
   }
   return Array.from(map.entries()).map(([name, value]) => ({ name, value }));
 }
 
 export function DemographicsCharts({ breakdown }: { breakdown: MetricsBreakdown[] }) {
-  const age = aggregate(breakdown, "age").sort((a, b) => a.name.localeCompare(b.name));
-  const gender = aggregate(breakdown, "gender");
-  const platform = aggregate(breakdown, "platform");
+  // Mostra por leads; se o período não tem nenhum lead, cai pra impressões
+  // pra não deixar os gráficos vazios.
+  const hasLeads = breakdown.some((r) => Number(r.leads) > 0);
+  const metric = hasLeads ? "leads" : "impressions";
+  const word = hasLeads ? "Leads" : "Impressões";
+  const age = aggregate(breakdown, "age", metric).sort((a, b) => a.name.localeCompare(b.name));
+  const gender = aggregate(breakdown, "gender", metric).filter((d) => d.value > 0);
+  const platform = aggregate(breakdown, "platform", metric).filter((d) => d.value > 0);
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-      <div className="rounded-2xl border border-[#e4e4e7] bg-white p-5">
-        <div className="text-sm text-[#71717a] mb-3">Impressões por idade</div>
+      <div className="rounded-2xl border border-[#e4e4e7] bg-white p-4 md:p-5">
+        <div className="text-sm text-[#71717a] mb-3">{word} por idade</div>
         <ResponsiveContainer width="100%" height={200}>
           <BarChart data={age} layout="vertical" margin={{ left: 10 }}>
             <XAxis type="number" hide />
@@ -50,15 +55,15 @@ export function DemographicsCharts({ breakdown }: { breakdown: MetricsBreakdown[
         </ResponsiveContainer>
       </div>
 
-      <DonutCard title="Impressões por gênero" data={gender} />
-      <DonutCard title="Impressões por plataforma" data={platform} />
+      <DonutCard title={`${word} por gênero`} data={gender} />
+      <DonutCard title={`${word} por plataforma`} data={platform} />
     </div>
   );
 }
 
 function DonutCard({ title, data }: { title: string; data: { name: string; value: number }[] }) {
   return (
-    <div className="rounded-2xl border border-[#e4e4e7] bg-white p-5">
+    <div className="rounded-2xl border border-[#e4e4e7] bg-white p-4 md:p-5">
       <div className="text-sm text-[#71717a] mb-3">{title}</div>
       <ResponsiveContainer width="100%" height={200}>
         <PieChart>

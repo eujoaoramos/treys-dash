@@ -2,7 +2,7 @@ import { redirect, notFound } from "next/navigation";
 export const dynamic = "force-dynamic";
 import { auth } from "@clerk/nextjs/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { getDashboardData, getCampaignObjectives, mergeLeadFunnel } from "@/lib/metrics";
+import { getDashboardData, getCampaignObjectives, mergeLeadFunnel, filterCrmLeads } from "@/lib/metrics";
 import { DashboardView } from "@/components/dashboard/DashboardView";
 import { format, subDays } from "date-fns";
 
@@ -11,7 +11,15 @@ export default async function PortalClientPage({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ since?: string; until?: string; objective?: string; view?: string; section?: string }>;
+  searchParams: Promise<{
+    since?: string;
+    until?: string;
+    objective?: string;
+    campaign?: string;
+    channel?: string;
+    view?: string;
+    section?: string;
+  }>;
 }) {
   const { slug } = await params;
   const resolvedSearchParams = await searchParams;
@@ -33,18 +41,35 @@ export default async function PortalClientPage({
   const since = resolvedSearchParams.since || format(subDays(new Date(), 28), "yyyy-MM-dd");
   const until = resolvedSearchParams.until || format(new Date(), "yyyy-MM-dd");
   const objective = resolvedSearchParams.objective || "";
+  const campaign = resolvedSearchParams.campaign || "";
+  const channel = resolvedSearchParams.channel || "";
   const view = resolvedSearchParams.view === "planilha" ? "planilha" : "funil";
   const section =
     resolvedSearchParams.section === "leads" || resolvedSearchParams.section === "crm" || resolvedSearchParams.section === "configuracoes"
       ? (resolvedSearchParams.section as "leads" | "crm" | "configuracoes")
       : "painel";
 
-  const [{ summary, breakdown, creatives, leads, videoTotals, campaignRows }, objectives] =
+  const [
+    {
+      summary,
+      breakdown,
+      creatives,
+      leads,
+      campaigns,
+      objectiveCampaignIds,
+      dailySeries,
+      videoTotals,
+      campaignRows,
+    },
+    objectives,
+  ] =
     await Promise.all([
-      getDashboardData(client.id, since, until, objective || undefined),
+      getDashboardData(client.id, since, until, objective || undefined, campaign || undefined),
       getCampaignObjectives(client.id),
     ]);
-  const fullSummary = mergeLeadFunnel(summary, leads);
+  const crmFilter = { since, until, campaignIds: objectiveCampaignIds, channel };
+  const fullSummary = mergeLeadFunnel(summary, leads, crmFilter);
+  const panelLeads = filterCrmLeads(leads, crmFilter);
 
   return (
     <DashboardView
@@ -57,11 +82,16 @@ export default async function PortalClientPage({
       since={since}
       until={until}
       objective={objective}
+      campaign={campaign}
+      channel={channel}
+      dailySeries={dailySeries}
+      panelLeads={panelLeads}
       view={view}
       objectives={objectives}
       section={section}
       basePath={`/portal/${slug}`}
       leads={leads}
+      campaigns={campaigns}
       showLogout
     />
   );

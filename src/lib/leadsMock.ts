@@ -32,14 +32,14 @@ export type MockLead = {
 };
 
 export const STAGES: { id: MockLeadStageId; label: string; color: string }[] = [
-  { id: "sem_atendimento", label: "Sem Atendimento", color: "#e5484d" },
-  { id: "em_atendimento", label: "Em Atendimento", color: "#3b82f6" },
-  { id: "lead_qualificado", label: "Lead Qualificado", color: "#16a34a" },
+  { id: "sem_atendimento", label: "Sem Atendimento", color: "#f87171" },
+  { id: "em_atendimento", label: "Em Atendimento", color: "#60a5fa" },
+  { id: "lead_qualificado", label: "Lead Qualificado", color: "#34d399" },
   { id: "visita_agendada", label: "Visita Agendada", color: "#38bdf8" },
   { id: "visita_concluida", label: "Visita Concluída", color: "#22c55e" },
   { id: "proposta", label: "Proposta", color: "#f59e0b" },
-  { id: "venda_ganha", label: "Venda Ganha", color: "#15803d" },
-  { id: "lead_desqualificado", label: "Lead Desqualificado", color: "#52525b" },
+  { id: "venda_ganha", label: "Venda Ganha", color: "#4ade80" },
+  { id: "lead_desqualificado", label: "Lead Desqualificado", color: "#a1a1aa" },
 ];
 
 export const MOCK_LEADS: MockLead[] = [

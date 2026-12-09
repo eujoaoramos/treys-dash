@@ -17,8 +17,8 @@ import { useEffect, useState } from "react";
 import type { CampaignOption, CampaignRow, Lead } from "@/types";
 import { channelLabel } from "@/lib/leadSources";
 
-const CATEGORY_COLORS = ["#7f77dd", "#1d9e75", "#d85a30", "#378add", "#ef9f27", "#e5484d", "#52525b"];
-const tooltipStyle = { background: "#ffffff", border: "1px solid #e4e4e7", borderRadius: 8, fontSize: 12 };
+const CATEGORY_COLORS = ["#a78bfa", "#5eead4", "#f0abfc", "#7dd3fc", "#fcd5b5", "#fca5a5", "#71717a"];
+const tooltipStyle = { background: "rgba(17,17,20,0.92)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 12, fontSize: 12, color: "#f4f4f5" };
 
 const shortDate = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 
@@ -37,9 +37,9 @@ function useNarrow() {
 
 function Card({ title, subtitle, children }: { title: string; subtitle?: string; children: React.ReactNode }) {
   return (
-    <div className="rounded-2xl border border-[#e4e4e7] bg-white p-4 md:p-5">
-      <div className="text-sm text-[#71717a]">{title}</div>
-      {subtitle && <div className="text-xs text-[#a1a1aa]">{subtitle}</div>}
+    <div className="glass rounded-3xl p-4 md:p-5">
+      <div className="text-sm text-p-muted">{title}</div>
+      {subtitle && <div className="text-xs text-p-subtle">{subtitle}</div>}
       <div className="mt-3">{children}</div>
     </div>
   );
@@ -50,7 +50,7 @@ function SingleLineTick({ x, y, payload, max }: any) {
   const text: string = payload?.value || "";
   const label = text.length > max ? `${text.slice(0, max)}…` : text;
   return (
-    <text x={x} y={y} dy={4} textAnchor="end" fontSize={11} fill="#52525b">
+    <text x={x} y={y} dy={4} textAnchor="end" fontSize={11} fill="#a1a1aa">
       <title>{text}</title>
       {label}
     </text>
@@ -59,7 +59,7 @@ function SingleLineTick({ x, y, payload, max }: any) {
 
 function Empty({ text }: { text: string }) {
   return (
-    <div className="flex h-[220px] items-center justify-center text-center text-sm text-[#a1a1aa]">
+    <div className="flex h-[220px] items-center justify-center text-center text-sm text-p-subtle">
       {text}
     </div>
   );
@@ -110,10 +110,10 @@ export function LeadCharts({
         {hasDaily ? (
           <ResponsiveContainer width="100%" height={220}>
             <BarChart data={perDay} margin={{ left: -20, right: 8 }}>
-              <CartesianGrid vertical={false} stroke="#f4f4f5" />
+              <CartesianGrid vertical={false} stroke="rgba(255,255,255,0.06)" />
               <XAxis dataKey="name" tick={{ fontSize: 11, fill: "#a1a1aa" }} axisLine={false} tickLine={false} />
               <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "#a1a1aa" }} axisLine={false} tickLine={false} />
-              <Tooltip contentStyle={tooltipStyle} cursor={{ fill: "#f4f4f5" }} />
+              <Tooltip contentStyle={tooltipStyle} cursor={{ fill: "rgba(255,255,255,0.04)" }} />
               <Bar dataKey="Leads" fill={CATEGORY_COLORS[0]} radius={[4, 4, 0, 0]} maxBarSize={28} />
             </BarChart>
           </ResponsiveContainer>
@@ -138,7 +138,7 @@ export function LeadCharts({
                 />
                 <Tooltip
                   contentStyle={tooltipStyle}
-                  cursor={{ fill: "#f4f4f5" }}
+                  cursor={{ fill: "rgba(255,255,255,0.04)" }}
                   formatter={(value: number, _n, item: any) => [
                     `${value} · C/Lead R$ ${item.payload.cpl.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
                     "Leads",
@@ -159,11 +159,11 @@ export function LeadCharts({
               <PieChart>
                 <Pie data={byChannel} dataKey="value" nameKey="name" innerRadius={55} outerRadius={80} paddingAngle={2}>
                   {byChannel.map((_, i) => (
-                    <Cell key={i} fill={CATEGORY_COLORS[i % CATEGORY_COLORS.length]} stroke="#ffffff" strokeWidth={2} />
+                    <Cell key={i} fill={CATEGORY_COLORS[i % CATEGORY_COLORS.length]} stroke="#0b0b0f" strokeWidth={2} />
                   ))}
                 </Pie>
                 <Tooltip contentStyle={tooltipStyle} />
-                <Legend wrapperStyle={{ fontSize: 12, color: "#71717a" }} />
+                <Legend wrapperStyle={{ fontSize: 12, color: "#a1a1aa" }} />
               </PieChart>
             </ResponsiveContainer>
           ) : (
@@ -185,7 +185,7 @@ export function LeadCharts({
                 axisLine={false}
                 tickLine={false}
               />
-              <Tooltip contentStyle={tooltipStyle} cursor={{ fill: "#f4f4f5" }} />
+              <Tooltip contentStyle={tooltipStyle} cursor={{ fill: "rgba(255,255,255,0.04)" }} />
               <Bar dataKey="value" name="Leads" fill={CATEGORY_COLORS[3]} radius={[0, 4, 4, 0]} barSize={16} />
             </BarChart>
           </ResponsiveContainer>

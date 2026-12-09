@@ -14,7 +14,7 @@ import {
 } from "recharts";
 import type { MetricsBreakdown } from "@/types";
 
-const CATEGORY_COLORS = ["#7f77dd", "#1d9e75", "#d85a30", "#378add", "#ef9f27"];
+const CATEGORY_COLORS = ["#a78bfa", "#5eead4", "#f0abfc", "#7dd3fc", "#fcd5b5"];
 
 function aggregate(rows: MetricsBreakdown[], dimension: string, metric: "leads" | "impressions") {
   const map = new Map<string, number>();
@@ -36,8 +36,8 @@ export function DemographicsCharts({ breakdown }: { breakdown: MetricsBreakdown[
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-      <div className="rounded-2xl border border-[#e4e4e7] bg-white p-4 md:p-5">
-        <div className="text-sm text-[#71717a] mb-3">{word} por idade</div>
+      <div className="glass rounded-3xl p-4 md:p-5">
+        <div className="text-sm text-p-muted mb-3">{word} por idade</div>
         <ResponsiveContainer width="100%" height={200}>
           <BarChart data={age} layout="vertical" margin={{ left: 10 }}>
             <XAxis type="number" hide />
@@ -45,11 +45,11 @@ export function DemographicsCharts({ breakdown }: { breakdown: MetricsBreakdown[
               dataKey="name"
               type="category"
               width={50}
-              tick={{ fontSize: 12, fill: "#71717a" }}
+              tick={{ fontSize: 12, fill: "#a1a1aa" }}
               axisLine={false}
               tickLine={false}
             />
-            <Tooltip contentStyle={{ background: "#ffffff", border: "1px solid #e4e4e7" }} />
+            <Tooltip contentStyle={{ background: "rgba(17,17,20,0.92)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 12, fontSize: 12, color: "#f4f4f5" }} itemStyle={{ color: "#f4f4f5" }} labelStyle={{ color: "#a1a1aa" }} />
             <Bar dataKey="value" fill={CATEGORY_COLORS[0]} radius={[0, 4, 4, 0]} barSize={14} />
           </BarChart>
         </ResponsiveContainer>
@@ -63,8 +63,8 @@ export function DemographicsCharts({ breakdown }: { breakdown: MetricsBreakdown[
 
 function DonutCard({ title, data }: { title: string; data: { name: string; value: number }[] }) {
   return (
-    <div className="rounded-2xl border border-[#e4e4e7] bg-white p-4 md:p-5">
-      <div className="text-sm text-[#71717a] mb-3">{title}</div>
+    <div className="glass rounded-3xl p-4 md:p-5">
+      <div className="text-sm text-p-muted mb-3">{title}</div>
       <ResponsiveContainer width="100%" height={200}>
         <PieChart>
           <Pie
@@ -79,13 +79,13 @@ function DonutCard({ title, data }: { title: string; data: { name: string; value
               <Cell
                 key={i}
                 fill={CATEGORY_COLORS[i % CATEGORY_COLORS.length]}
-                stroke="#ffffff"
+                stroke="#0b0b0f"
                 strokeWidth={2}
               />
             ))}
           </Pie>
-          <Tooltip contentStyle={{ background: "#ffffff", border: "1px solid #e4e4e7" }} />
-          <Legend wrapperStyle={{ fontSize: 12, color: "#71717a" }} />
+          <Tooltip contentStyle={{ background: "rgba(17,17,20,0.92)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 12, fontSize: 12, color: "#f4f4f5" }} itemStyle={{ color: "#f4f4f5" }} labelStyle={{ color: "#a1a1aa" }} />
+          <Legend wrapperStyle={{ fontSize: 12, color: "#a1a1aa" }} />
         </PieChart>
       </ResponsiveContainer>
     </div>

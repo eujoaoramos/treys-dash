@@ -34,11 +34,11 @@ export function LeadsMock() {
 
   return (
     <div className="space-y-4">
-      <div className="rounded-2xl border border-[#e4e4e7] bg-white p-5">
-        <div className="text-sm font-medium text-[#18181b] mb-2">
+      <div className="glass rounded-3xl p-5">
+        <div className="text-sm font-medium text-p-fg mb-2">
           Parâmetros de rastreamento usados em cada lead
         </div>
-        <p className="text-sm text-[#71717a] mb-3">
+        <p className="text-sm text-p-muted mb-3">
           Quando o recebimento de leads da Meta estiver conectado, cada lead chega com esses
           dados — é isso que deixa claro de qual anúncio e campanha ele veio:
         </p>
@@ -53,27 +53,27 @@ export function LeadsMock() {
             ["ID do clique (fbclid)", "rastreio ponta a ponta"],
             ["Responsável", "quem está atendendo"],
           ].map(([label, desc]) => (
-            <div key={label} className="rounded-xl bg-[#f6f6f8] p-3">
-              <div className="font-medium text-[#18181b]">{label}</div>
-              <div className="text-[#71717a]">{desc}</div>
+            <div key={label} className="rounded-xl bg-p-surface2 p-3">
+              <div className="font-medium text-p-fg">{label}</div>
+              <div className="text-p-muted">{desc}</div>
             </div>
           ))}
         </div>
       </div>
 
-      <div className="rounded-2xl border border-[#e4e4e7] bg-white overflow-hidden">
-        <div className="p-4 border-b border-[#e4e4e7]">
+      <div className="glass rounded-3xl overflow-hidden">
+        <div className="p-4 border-b border-p-line">
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Pesquisar por nome, campanha ou produto…"
-            className="w-full max-w-sm rounded-xl border border-[#e4e4e7] px-3 py-2 text-sm text-[#18181b]"
+            className="w-full max-w-sm rounded-xl border border-p-line px-3 py-2 text-sm text-p-fg"
           />
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="text-left text-[#71717a] border-b border-[#e4e4e7]">
+              <tr className="text-left text-p-muted border-b border-p-line">
                 <th className="px-4 py-3 font-medium">Lead</th>
                 <th className="px-4 py-3 font-medium">Origem (campanha / anúncio)</th>
                 <th className="px-4 py-3 font-medium">Produto</th>
@@ -86,32 +86,32 @@ export function LeadsMock() {
               {filtered.map((lead) => {
                 const stage = STAGES.find((s) => s.id === lead.stage)!;
                 return (
-                  <tr key={lead.id} className="border-b border-[#f1f0fb] last:border-0 align-top">
+                  <tr key={lead.id} className="border-b border-p-accent-soft last:border-0 align-top">
                     <td className="px-4 py-3">
-                      <div className="font-medium text-[#18181b]">{lead.name}</div>
-                      <div className="text-xs text-[#71717a]">{lead.phone}</div>
-                      {lead.email && <div className="text-xs text-[#71717a]">{lead.email}</div>}
+                      <div className="font-medium text-p-fg">{lead.name}</div>
+                      <div className="text-xs text-p-muted">{lead.phone}</div>
+                      {lead.email && <div className="text-xs text-p-muted">{lead.email}</div>}
                     </td>
                     <td className="px-4 py-3">
-                      <div className="text-[#18181b]">{lead.campaignName}</div>
-                      <div className="text-xs text-[#7f77dd]">{lead.campaignObjective}</div>
-                      <div className="text-xs text-[#71717a]">{lead.adName}</div>
-                      <div className="text-[11px] text-[#a1a1aa]">
+                      <div className="text-p-fg">{lead.campaignName}</div>
+                      <div className="text-xs text-p-accent-fg">{lead.campaignObjective}</div>
+                      <div className="text-xs text-p-muted">{lead.adName}</div>
+                      <div className="text-[11px] text-p-subtle">
                         {lead.platform === "instagram" ? "Instagram" : "Facebook"} · {lead.formName}
                       </div>
                     </td>
-                    <td className="px-4 py-3 text-[#18181b]">{lead.productName}</td>
+                    <td className="px-4 py-3 text-p-fg">{lead.productName}</td>
                     <td className="px-4 py-3">
                       <StageBadge stage={stage} />
                     </td>
-                    <td className="px-4 py-3 text-[#18181b]">{lead.responsavel}</td>
-                    <td className="px-4 py-3 text-right text-[#71717a]">{dateFmt(lead.createdAt)}</td>
+                    <td className="px-4 py-3 text-p-fg">{lead.responsavel}</td>
+                    <td className="px-4 py-3 text-right text-p-muted">{dateFmt(lead.createdAt)}</td>
                   </tr>
                 );
               })}
               {filtered.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="px-4 py-8 text-center text-[#a1a1aa]">
+                  <td colSpan={6} className="px-4 py-8 text-center text-p-subtle">
                     Nenhum lead encontrado pra essa busca.
                   </td>
                 </tr>

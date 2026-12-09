@@ -18,10 +18,10 @@ export default async function PortalIndex() {
   const slug = (link as any)?.clients?.slug;
   if (!slug) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-[#f6f6f8]">
-        <div className="rounded-2xl border border-[#e4e4e7] bg-white p-8 text-center max-w-md">
-          <h1 className="text-lg font-semibold text-[#18181b] mb-2">Nenhum acesso vinculado</h1>
-          <p className="text-sm text-[#71717a]">
+      <main className="portal-theme flex min-h-[100dvh] items-center justify-center px-5">
+        <div className="glass max-w-md rounded-[28px] p-8 text-center animate-[fade-up_.6s_ease-out_both]">
+          <h1 className="text-lg font-semibold text-p-fg mb-2">Nenhum acesso vinculado</h1>
+          <p className="text-sm text-p-muted">
             Esse login ainda não está ligado a um cliente. Fale com sua agência.
           </p>
         </div>

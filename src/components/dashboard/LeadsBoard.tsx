@@ -194,13 +194,13 @@ export function LeadsBoard({
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Pesquisar por nome, telefone, e-mail ou produto…"
-          className="h-11 w-full rounded-xl border border-[#e4e4e7] bg-white px-3 text-sm text-[#18181b] md:h-auto md:max-w-sm md:flex-1 md:py-2"
+          className="h-11 w-full rounded-xl border border-p-line bg-p-surface px-3 text-sm text-p-fg md:h-auto md:max-w-sm md:flex-1 md:py-2"
         />
         <select
           value={channelFilter}
           onChange={(e) => setChannelFilter(e.target.value)}
           aria-label="Filtrar por origem"
-          className="h-11 min-w-0 flex-1 rounded-xl border border-[#e4e4e7] bg-white px-3 text-sm text-[#18181b] md:h-auto md:flex-none md:py-2"
+          className="h-11 min-w-0 flex-1 rounded-xl border border-p-line bg-p-surface px-3 text-sm text-p-fg md:h-auto md:flex-none md:py-2"
         >
           <option value="">Todas as origens</option>
           {LEAD_CHANNELS.map((c) => (
@@ -214,7 +214,7 @@ export function LeadsBoard({
           value={campaignFilter}
           onChange={(e) => setCampaignFilter(e.target.value)}
           aria-label="Filtrar por campanha"
-          className="h-11 min-w-0 flex-1 truncate rounded-xl border border-[#e4e4e7] bg-white px-3 text-sm text-[#18181b] md:h-auto md:max-w-[240px] md:flex-none md:py-2"
+          className="h-11 min-w-0 flex-1 truncate rounded-xl border border-p-line bg-p-surface px-3 text-sm text-p-fg md:h-auto md:max-w-[240px] md:flex-none md:py-2"
         >
           <option value="">Todas as campanhas</option>
           {campaigns.map((c) => (
@@ -225,13 +225,13 @@ export function LeadsBoard({
           <option value="__none__">Sem campanha / orgânico</option>
         </select>
         {(channelFilter || campaignFilter) && (
-          <span className="text-xs text-[#71717a]">
+          <span className="text-xs text-p-muted">
             {filtered.length} de {leads.length} lead(s)
           </span>
         )}
         <button
           onClick={openCreate}
-          className="h-11 w-full shrink-0 rounded-xl bg-[#18181b] px-4 text-sm font-medium text-white md:ml-auto md:h-auto md:w-auto md:py-2"
+          className="h-11 w-full shrink-0 rounded-xl bg-p-fg px-4 text-sm font-medium text-p-bg md:ml-auto md:h-auto md:w-auto md:py-2"
         >
           + Novo lead
         </button>
@@ -244,7 +244,7 @@ export function LeadsBoard({
             <button
               key={lead.id}
               onClick={() => openLead(lead)}
-              className="w-full flex items-center gap-4 rounded-2xl border border-[#e4e4e7] bg-white px-4 py-3 text-left transition hover:border-[#d4d4d8] hover:shadow-sm"
+              className="w-full flex items-center gap-4 glass rounded-3xl px-4 py-3 text-left transition hover:border-p-line-strong hover:shadow-sm"
             >
               <div
                 className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-semibold text-white uppercase"
@@ -254,21 +254,21 @@ export function LeadsBoard({
               </div>
 
               <div className="min-w-0 flex-1">
-                <div className="truncate text-sm font-medium text-[#18181b]">
+                <div className="truncate text-sm font-medium text-p-fg">
                   {lead.name || "(sem nome)"}
                 </div>
-                <div className="truncate text-xs text-[#71717a]">
+                <div className="truncate text-xs text-p-muted">
                   {lead.phone || "sem telefone"}
                   {lead.email ? ` · ${lead.email}` : ""}
                 </div>
               </div>
 
               <div className="hidden min-w-0 flex-1 md:block">
-                <div className="truncate text-sm text-[#18181b]">{lead.product || "—"}</div>
-                <div className="truncate text-xs text-[#a1a1aa]">{originText(lead)}</div>
+                <div className="truncate text-sm text-p-fg">{lead.product || "—"}</div>
+                <div className="truncate text-xs text-p-subtle">{originText(lead)}</div>
               </div>
 
-              <div className="hidden shrink-0 text-xs text-[#a1a1aa] sm:block w-20">
+              <div className="hidden shrink-0 text-xs text-p-subtle sm:block w-20">
                 {dateFmt(lead.created_at)}
               </div>
 
@@ -280,7 +280,7 @@ export function LeadsBoard({
                 {stage.label}
               </span>
 
-              <div className="w-24 shrink-0 text-right text-sm font-semibold text-[#18181b]">
+              <div className="w-24 shrink-0 text-right text-sm font-semibold text-p-fg">
                 {lead.value != null ? currency(lead.value) : "—"}
               </div>
             </button>
@@ -288,7 +288,7 @@ export function LeadsBoard({
         })}
 
         {filtered.length === 0 && (
-          <div className="rounded-2xl border border-dashed border-[#e4e4e7] bg-white px-4 py-10 text-center text-sm text-[#a1a1aa]">
+          <div className="rounded-2xl border border-dashed border-p-line bg-p-surface px-4 py-10 text-center text-sm text-p-subtle">
             {leads.length === 0
               ? "Nenhum lead cadastrado ainda. Clique em “+ Novo lead” pra começar."
               : "Nenhum lead encontrado pra essa busca."}
@@ -297,16 +297,16 @@ export function LeadsBoard({
       </div>
 
       {(creating || selected) && (
-        <div className="fixed inset-0 z-50 flex justify-end bg-black/30" onClick={closePanel}>
+        <div className="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-sm" onClick={closePanel}>
           <div
-            className="h-full w-full max-w-md overflow-y-auto bg-white p-6 shadow-xl"
+            className="h-full w-full max-w-md overflow-y-auto border-l border-p-line bg-[#0e0e12] p-6 shadow-2xl animate-[fade-up_.25s_ease-out_both]"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-lg font-semibold text-[#18181b]">
+              <h2 className="text-lg font-semibold text-p-fg">
                 {creating ? "Novo lead" : "Editar lead"}
               </h2>
-              <button onClick={closePanel} className="text-[#a1a1aa] hover:text-[#52525b]">
+              <button onClick={closePanel} className="text-p-subtle hover:text-p-fg2">
                 ✕
               </button>
             </div>
@@ -323,50 +323,50 @@ export function LeadsBoard({
 
             <div className="space-y-3">
               <div>
-                <label className="mb-1 block text-xs text-[#71717a]">Nome</label>
+                <label className="mb-1 block text-xs text-p-muted">Nome</label>
                 <input
                   value={form.name}
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
-                  className="w-full rounded-xl border border-[#e4e4e7] px-3 py-2 text-sm text-[#18181b]"
+                  className="w-full rounded-xl border border-p-line bg-white/[0.04] px-3 py-2 text-sm text-p-fg outline-none focus:border-p-line-strong"
                   placeholder="Nome do lead"
                 />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="mb-1 block text-xs text-[#71717a]">Telefone</label>
+                  <label className="mb-1 block text-xs text-p-muted">Telefone</label>
                   <input
                     value={form.phone}
                     onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                    className="w-full rounded-xl border border-[#e4e4e7] px-3 py-2 text-sm text-[#18181b]"
+                    className="w-full rounded-xl border border-p-line bg-white/[0.04] px-3 py-2 text-sm text-p-fg outline-none focus:border-p-line-strong"
                     placeholder="+55 47 99999-0000"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs text-[#71717a]">E-mail</label>
+                  <label className="mb-1 block text-xs text-p-muted">E-mail</label>
                   <input
                     value={form.email}
                     onChange={(e) => setForm({ ...form, email: e.target.value })}
-                    className="w-full rounded-xl border border-[#e4e4e7] px-3 py-2 text-sm text-[#18181b]"
+                    className="w-full rounded-xl border border-p-line bg-white/[0.04] px-3 py-2 text-sm text-p-fg outline-none focus:border-p-line-strong"
                     placeholder="lead@email.com"
                   />
                 </div>
               </div>
               <div>
-                <label className="mb-1 block text-xs text-[#71717a]">Produto / Empreendimento</label>
+                <label className="mb-1 block text-xs text-p-muted">Produto / Empreendimento</label>
                 <input
                   value={form.product}
                   onChange={(e) => setForm({ ...form, product: e.target.value })}
-                  className="w-full rounded-xl border border-[#e4e4e7] px-3 py-2 text-sm text-[#18181b]"
+                  className="w-full rounded-xl border border-p-line bg-white/[0.04] px-3 py-2 text-sm text-p-fg outline-none focus:border-p-line-strong"
                   placeholder="Qual produto esse lead quer"
                 />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="mb-1 block text-xs text-[#71717a]">Canal de origem</label>
+                  <label className="mb-1 block text-xs text-p-muted">Canal de origem</label>
                   <select
                     value={form.channel}
                     onChange={(e) => setForm({ ...form, channel: e.target.value })}
-                    className="w-full rounded-xl border border-[#e4e4e7] bg-white px-3 py-2 text-sm text-[#18181b]"
+                    className="w-full rounded-xl border border-p-line bg-p-surface px-3 py-2 text-sm text-p-fg"
                   >
                     <option value="">Não informado</option>
                     {LEAD_CHANNELS.map((c) => (
@@ -377,11 +377,11 @@ export function LeadsBoard({
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs text-[#71717a]">Campanha (Meta)</label>
+                  <label className="mb-1 block text-xs text-p-muted">Campanha (Meta)</label>
                   <select
                     value={form.campaign_id}
                     onChange={(e) => setForm({ ...form, campaign_id: e.target.value })}
-                    className="w-full rounded-xl border border-[#e4e4e7] bg-white px-3 py-2 text-sm text-[#18181b]"
+                    className="w-full rounded-xl border border-p-line bg-p-surface px-3 py-2 text-sm text-p-fg"
                   >
                     <option value="">Nenhuma / orgânico</option>
                     {campaigns.map((c) => (
@@ -393,41 +393,41 @@ export function LeadsBoard({
                 </div>
               </div>
               <div>
-                <label className="mb-1 block text-xs text-[#71717a]">Detalhe da origem (opcional)</label>
+                <label className="mb-1 block text-xs text-p-muted">Detalhe da origem (opcional)</label>
                 <input
                   value={form.origin}
                   onChange={(e) => setForm({ ...form, origin: e.target.value })}
-                  className="w-full rounded-xl border border-[#e4e4e7] px-3 py-2 text-sm text-[#18181b]"
+                  className="w-full rounded-xl border border-p-line bg-white/[0.04] px-3 py-2 text-sm text-p-fg outline-none focus:border-p-line-strong"
                   placeholder="Ex: Formulário instantâneo, anúncio do vídeo da fachada"
                 />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="mb-1 block text-xs text-[#71717a]">Responsável</label>
+                  <label className="mb-1 block text-xs text-p-muted">Responsável</label>
                   <input
                     value={form.responsavel}
                     onChange={(e) => setForm({ ...form, responsavel: e.target.value })}
-                    className="w-full rounded-xl border border-[#e4e4e7] px-3 py-2 text-sm text-[#18181b]"
+                    className="w-full rounded-xl border border-p-line bg-white/[0.04] px-3 py-2 text-sm text-p-fg outline-none focus:border-p-line-strong"
                     placeholder="Quem está atendendo"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs text-[#71717a]">Valor do negócio (R$)</label>
+                  <label className="mb-1 block text-xs text-p-muted">Valor do negócio (R$)</label>
                   <input
                     value={form.value}
                     onChange={(e) => setForm({ ...form, value: e.target.value })}
-                    className="w-full rounded-xl border border-[#e4e4e7] px-3 py-2 text-sm text-[#18181b]"
+                    className="w-full rounded-xl border border-p-line bg-white/[0.04] px-3 py-2 text-sm text-p-fg outline-none focus:border-p-line-strong"
                     placeholder="0"
                     inputMode="decimal"
                   />
                 </div>
               </div>
               <div>
-                <label className="mb-1 block text-xs text-[#71717a]">Etapa</label>
+                <label className="mb-1 block text-xs text-p-muted">Etapa</label>
                 <select
                   value={form.stage}
                   onChange={(e) => setForm({ ...form, stage: e.target.value })}
-                  className="w-full rounded-xl border border-[#e4e4e7] bg-white px-3 py-2 text-sm text-[#18181b]"
+                  className="w-full rounded-xl border border-p-line bg-p-surface px-3 py-2 text-sm text-p-fg"
                 >
                   {STAGES.map((s) => (
                     <option key={s.id} value={s.id}>
@@ -453,7 +453,7 @@ export function LeadsBoard({
               <button
                 onClick={handleSave}
                 disabled={isPending}
-                className="ml-auto rounded-xl bg-[#18181b] px-5 py-2 text-sm font-medium text-white disabled:opacity-50"
+                className="ml-auto rounded-xl bg-p-fg px-5 py-2 text-sm font-medium text-p-bg disabled:opacity-50"
               >
                 {isPending ? "Salvando…" : "Salvar"}
               </button>

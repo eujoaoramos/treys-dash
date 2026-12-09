@@ -18,16 +18,16 @@ export function VideoFunnel({
   const max = Math.max(1, p25);
 
   return (
-    <div className="rounded-2xl border border-[#e4e4e7] bg-white p-4 md:p-5">
-      <div className="text-sm text-[#71717a] mb-4">Funil de vídeo</div>
+    <div className="glass rounded-3xl p-4 md:p-5">
+      <div className="text-sm text-p-muted mb-4">Funil de vídeo</div>
       <div className="space-y-3">
         {steps.map((s) => (
           <div key={s.label}>
             <div className="flex justify-between text-sm mb-1">
-              <span className="text-[#71717a]">{s.label}</span>
-              <span className="font-medium text-[#18181b]">{s.value.toLocaleString("pt-BR")}</span>
+              <span className="text-p-muted">{s.label}</span>
+              <span className="font-medium text-p-fg">{s.value.toLocaleString("pt-BR")}</span>
             </div>
-            <div className="h-2 rounded-full bg-[#f1f0fb] overflow-hidden">
+            <div className="h-2 rounded-full bg-p-accent-soft overflow-hidden">
               <div
                 className="h-full rounded-full bg-[#7f77dd]"
                 style={{ width: `${(s.value / max) * 100}%` }}

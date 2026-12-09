@@ -62,13 +62,13 @@ export function CrmKanbanMock() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <p className="text-sm text-[#71717a]">
+        <p className="text-sm text-p-muted">
           Arraste os cards entre as colunas. Renomeie, adicione ou remova colunas pra deixar do
           seu jeito — isso é só uma prévia, ainda não está ligado a leads reais.
         </p>
         <button
           onClick={addColumn}
-          className="shrink-0 rounded-lg border border-[#e4e4e7] bg-white px-3 py-1.5 text-sm text-[#18181b] hover:bg-[#f6f6f8]"
+          className="shrink-0 rounded-lg border border-p-line bg-p-surface px-3 py-1.5 text-sm text-p-fg hover:bg-p-surface2"
         >
           + Nova coluna
         </button>
@@ -85,7 +85,7 @@ export function CrmKanbanMock() {
                 if (draggingId) moveLead(draggingId, col.id);
                 setDraggingId(null);
               }}
-              className="w-72 shrink-0 rounded-2xl border-t-4 bg-[#f6f6f8] p-3"
+              className="w-72 shrink-0 rounded-2xl border-t-4 bg-p-surface2 p-3"
               style={{ borderTopColor: col.color }}
             >
               <div className="flex items-center justify-between mb-3 px-1">
@@ -100,20 +100,20 @@ export function CrmKanbanMock() {
                     onKeyDown={(e) => {
                       if (e.key === "Enter") (e.target as HTMLInputElement).blur();
                     }}
-                    className="w-full rounded-md border border-[#e4e4e7] px-2 py-1 text-sm"
+                    className="w-full rounded-md border border-p-line px-2 py-1 text-sm"
                   />
                 ) : (
                   <button
                     onClick={() => setEditingColumn(col.id)}
-                    className="text-sm font-semibold text-[#18181b] text-left hover:underline"
+                    className="text-sm font-semibold text-p-fg text-left hover:underline"
                     title="Clique para renomear"
                   >
-                    {col.label} <span className="text-[#a1a1aa] font-normal">({cards.length})</span>
+                    {col.label} <span className="text-p-subtle font-normal">({cards.length})</span>
                   </button>
                 )}
                 <button
                   onClick={() => removeColumn(col.id)}
-                  className="text-[#a1a1aa] hover:text-red-500 text-xs px-1"
+                  className="text-p-subtle hover:text-red-500 text-xs px-1"
                   title="Remover coluna"
                 >
                   ✕
@@ -126,15 +126,15 @@ export function CrmKanbanMock() {
                     key={lead.id}
                     draggable
                     onDragStart={() => setDraggingId(lead.id)}
-                    className="cursor-grab rounded-xl border border-[#e4e4e7] bg-white p-3 shadow-sm active:cursor-grabbing"
+                    className="cursor-grab rounded-xl border border-p-line bg-p-surface p-3 shadow-sm active:cursor-grabbing"
                   >
                     <div className="flex items-center justify-between">
-                      <span className="text-sm font-medium text-[#18181b]">{lead.name}</span>
-                      <span className="text-[10px] text-[#a1a1aa]">{dateFmt(lead.createdAt)}</span>
+                      <span className="text-sm font-medium text-p-fg">{lead.name}</span>
+                      <span className="text-[10px] text-p-subtle">{dateFmt(lead.createdAt)}</span>
                     </div>
-                    <div className="text-xs text-[#71717a] mt-1">{lead.productName}</div>
-                    <div className="text-[11px] text-[#7f77dd] mt-1 truncate">{lead.campaignName}</div>
-                    <div className="flex items-center justify-between mt-2 text-[11px] text-[#a1a1aa]">
+                    <div className="text-xs text-p-muted mt-1">{lead.productName}</div>
+                    <div className="text-[11px] text-p-accent-fg mt-1 truncate">{lead.campaignName}</div>
+                    <div className="flex items-center justify-between mt-2 text-[11px] text-p-subtle">
                       <span>{lead.phone}</span>
                       <span>{lead.responsavel}</span>
                     </div>
@@ -150,18 +150,18 @@ export function CrmKanbanMock() {
                     onChange={(e) => setNewCardName(e.target.value)}
                     onKeyDown={(e) => e.key === "Enter" && addCard(col.id)}
                     placeholder="Nome do lead"
-                    className="w-full rounded-md border border-[#e4e4e7] px-2 py-1 text-sm"
+                    className="w-full rounded-md border border-p-line px-2 py-1 text-sm"
                   />
                   <div className="flex gap-2">
                     <button
                       onClick={() => addCard(col.id)}
-                      className="text-xs rounded-md bg-[#18181b] text-white px-2 py-1"
+                      className="text-xs rounded-md bg-p-fg text-p-bg px-2 py-1"
                     >
                       Adicionar
                     </button>
                     <button
                       onClick={() => setAddingCardTo(null)}
-                      className="text-xs text-[#71717a] px-2 py-1"
+                      className="text-xs text-p-muted px-2 py-1"
                     >
                       Cancelar
                     </button>
@@ -170,7 +170,7 @@ export function CrmKanbanMock() {
               ) : (
                 <button
                   onClick={() => setAddingCardTo(col.id)}
-                  className="mt-2 w-full rounded-lg px-2 py-1.5 text-left text-xs text-[#71717a] hover:bg-white"
+                  className="mt-2 w-full rounded-lg px-2 py-1.5 text-left text-xs text-p-muted hover:bg-p-surface"
                 >
                   + Novo lead
                 </button>

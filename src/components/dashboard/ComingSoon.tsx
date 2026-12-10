@@ -154,7 +154,7 @@ const PREVIEWS: Record<string, () => ReactNode> = {
       { n: "João Vargas", m: "Qual o valor da entrada?", t: "3 h", ch: "wa", u: 0, c: "#d4d4d4" },
     ];
     return (
-      <div className="grid gap-4 lg:grid-cols-[340px_1fr]">
+      <div className="grid gap-4 lg:grid-cols-[340px_1fr] [&>*]:min-w-0">
         <Card className="space-y-1 p-2 md:p-2">
           {chats.map((c, i) => (
             <div key={c.n} className={cn("flex items-center gap-3 rounded-2xl p-3", i === 0 && "bg-white/[0.06]")}>
@@ -208,7 +208,7 @@ const PREVIEWS: Record<string, () => ReactNode> = {
       { h: "17:30", t: "Retornar João Vargas", s: "Lead parado há 3 dias", i: Clock },
     ];
     return (
-      <div className="grid gap-4 lg:grid-cols-[1fr_300px]">
+      <div className="grid gap-4 lg:grid-cols-[1fr_300px] [&>*]:min-w-0">
         <Card className="space-y-2">
           <div className="mb-2 flex items-baseline justify-between">
             <span className="text-[17px] font-semibold">Hoje</span>

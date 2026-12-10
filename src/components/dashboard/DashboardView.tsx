@@ -19,6 +19,7 @@ import { ComingSoonSection, SetupGuide } from "./ComingSoon";
 import { SECTIONS, type SectionKey } from "@/lib/sections";
 import { objectiveLabel } from "@/lib/objectives";
 import type { WorkspaceData } from "@/lib/workspace";
+import { calendarFeedUrl } from "@/lib/calendarFeed";
 import type { Client, DashboardSummary, MetricsBreakdown, AdCreative, CampaignRow, Lead, CampaignOption } from "@/types";
 
 function buildHref(
@@ -134,7 +135,7 @@ export function DashboardView({
     >
       {section === "leads" && <LeadsBoard clientId={client.id} token={token} leads={leads} campaigns={campaigns} />}
       {section === "kanban" && <KanbanBoard clientId={client.id} token={token} leads={leads} campaigns={campaigns} />}
-      {section === "agenda" && <AgendaView clientId={client.id} token={token} tasks={workspace.tasks} leads={leads} />}
+      {section === "agenda" && <AgendaView clientId={client.id} token={token} tasks={workspace.tasks} leads={leads} feedUrl={calendarFeedUrl(client.id)} />}
       {section === "metas" && (
         <GoalsView clientId={client.id} token={token} month={workspace.month} goals={workspace.goals} actual={workspace.actual} ranking={workspace.ranking} />
       )}

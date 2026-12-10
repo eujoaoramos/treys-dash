@@ -10,6 +10,7 @@ import { moveLeadStage } from "@/lib/leadsActions";
 import { LeadDrawer, whatsappLink } from "./LeadDrawer";
 import { initials } from "./LeadsBoard";
 import { cn } from "@/lib/utils";
+import { btn } from "./ui";
 
 const money = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
 
@@ -78,10 +79,10 @@ export function KanbanBoard({
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-3">
-        <p className="flex-1 text-[14px] text-p-muted">
+        <p className="min-w-0 flex-1 text-[14px] leading-snug text-p-muted">
           <span className="hidden md:inline">Arraste os cartões entre as etapas. </span>Toque num lead pra abrir os dados, o WhatsApp e as anotações.
         </p>
-        <button onClick={() => setOpen({ lead: null, stage: "sem_atendimento" })} className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-white px-4 text-[14px] font-semibold text-black">
+        <button onClick={() => setOpen({ lead: null, stage: "sem_atendimento" })} aria-label="Novo lead" className={cn(btn.primary, "w-11 px-0 sm:w-auto sm:px-5")}>
           <Plus className="size-4" /> <span className="hidden sm:inline">Novo lead</span>
         </button>
       </div>

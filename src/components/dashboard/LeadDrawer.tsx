@@ -9,6 +9,7 @@ import { LEAD_CHANNELS } from "@/lib/leadSources";
 import { addLeadNote, createLead, deleteLead, deleteLeadNote, listLeadNotes, updateLead, type LeadNote } from "@/lib/leadsActions";
 import { saveTask } from "@/lib/workspaceActions";
 import { cn } from "@/lib/utils";
+import { btn } from "./ui";
 
 type Ctx = { clientId: string; token?: string };
 
@@ -118,7 +119,7 @@ export function LeadDrawer({
               </div>
             )}
           </div>
-          <button onClick={onClose} aria-label="Fechar" className="grid size-10 place-items-center rounded-full text-p-muted hover:bg-white/[0.06] hover:text-p-fg">
+          <button onClick={onClose} aria-label="Fechar" className={btn.icon}>
             <X className="size-5" />
           </button>
         </div>
@@ -128,14 +129,14 @@ export function LeadDrawer({
           {!creating && (
             <div className="flex gap-2">
               {wa ? (
-                <a href={wa} target="_blank" rel="noreferrer" className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-full bg-[#25D366] text-[14px] font-semibold text-black">
+                <a href={wa} target="_blank" rel="noreferrer" className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-full bg-[#25D366] text-[14px] font-semibold text-black">
                   <MessageCircle className="size-4" /> WhatsApp
                 </a>
               ) : (
-                <span className="inline-flex h-10 flex-1 items-center justify-center rounded-full bg-white/[0.04] text-[13px] text-p-subtle">Sem telefone</span>
+                <span className="inline-flex h-11 flex-1 items-center justify-center rounded-full bg-white/[0.04] text-[13px] text-p-subtle">Sem telefone</span>
               )}
               {form.phone && (
-                <a href={`tel:${form.phone.replace(/\D/g, "")}`} aria-label="Ligar" className="grid size-10 place-items-center rounded-full border border-white/[0.08] bg-white/[0.04] text-p-fg2">
+                <a href={`tel:${form.phone.replace(/\D/g, "")}`} aria-label="Ligar" className="grid size-11 place-items-center rounded-full border border-white/[0.08] bg-white/[0.04] text-p-fg2">
                   <Phone className="size-4" />
                 </a>
               )}
@@ -211,14 +212,14 @@ export function LeadDrawer({
         {/* rodapé */}
         <div className="flex items-center gap-3 border-t border-white/[0.06] px-5 pb-[max(env(safe-area-inset-bottom),16px)] pt-4">
           {!creating && (
-            <button onClick={remove} disabled={pending} aria-label="Excluir lead" className="grid size-11 place-items-center rounded-full text-red-400 hover:bg-red-500/10">
+            <button onClick={remove} disabled={pending} aria-label="Excluir lead" className={cn(btn.icon, "text-red-400 hover:bg-red-500/10 hover:text-red-400")}>
               <Trash2 className="size-[18px]" />
             </button>
           )}
-          <button onClick={onClose} className="h-11 rounded-full px-5 text-[15px] text-p-muted hover:text-p-fg">
+          <button onClick={onClose} className="h-11 rounded-full px-2 text-[14px] text-p-muted hover:text-p-fg">
             Cancelar
           </button>
-          <button onClick={save} disabled={pending} className="ml-auto inline-flex h-11 min-w-[120px] items-center justify-center rounded-full bg-white px-6 text-[15px] font-semibold text-black disabled:opacity-60">
+          <button onClick={save} disabled={pending} className={cn(btn.primary, "ml-auto min-w-[120px]")}>
             {pending ? <LoaderCircle className="size-5 animate-spin" /> : creating ? "Criar lead" : "Salvar"}
           </button>
         </div>

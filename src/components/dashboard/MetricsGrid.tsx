@@ -7,6 +7,7 @@ import type { DashboardSummary } from "@/types";
 import { DEFAULT_METRICS, METRICS, formatMetric } from "@/lib/metricCatalog";
 import { saveDashboardMetrics } from "@/lib/workspaceActions";
 import { cn } from "@/lib/utils";
+import { btn } from "./ui";
 
 /** Cartões de métricas escolhidas pelo cliente + folha "Personalizar painel". */
 export function MetricsGrid({
@@ -30,7 +31,7 @@ export function MetricsGrid({
     <section className="space-y-3">
       <div className="flex items-center">
         <h2 className="flex-1 text-[15px] font-semibold">Indicadores</h2>
-        <button onClick={() => setOpen(true)} className="inline-flex h-9 items-center gap-1.5 rounded-full border border-white/[0.08] bg-white/[0.04] px-3.5 text-[13px] text-p-fg2 hover:bg-white/[0.08]">
+        <button onClick={() => setOpen(true)} className={btn.smSecondary}>
           <SlidersHorizontal className="size-3.5" /> Personalizar
         </button>
       </div>
@@ -115,10 +116,10 @@ function CustomizeSheet({ clientId, token, initial, onClose }: { clientId: strin
         </div>
         {error && <p className="mx-5 mb-2 rounded-xl bg-red-500/10 px-4 py-3 text-[14px] text-red-300">{error}</p>}
         <div className="flex gap-2 border-t border-white/[0.06] px-5 pb-[max(env(safe-area-inset-bottom),16px)] pt-4">
-          <button onClick={() => setChosen(DEFAULT_METRICS)} className="h-11 rounded-full px-4 text-[14px] text-p-muted hover:text-p-fg">
+          <button onClick={() => setChosen(DEFAULT_METRICS)} className="h-11 rounded-full px-2 text-[14px] text-p-muted hover:text-p-fg">
             Restaurar padrão
           </button>
-          <button onClick={save} disabled={pending || !chosen.length} className="ml-auto inline-flex h-11 min-w-[120px] items-center justify-center rounded-full bg-white px-6 text-[15px] font-semibold text-black disabled:opacity-50">
+          <button onClick={save} disabled={pending || !chosen.length} className={cn(btn.primary, "ml-auto min-w-[120px]")}>
             {pending ? <LoaderCircle className="size-5 animate-spin" /> : "Salvar"}
           </button>
         </div>

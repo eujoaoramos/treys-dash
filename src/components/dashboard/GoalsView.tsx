@@ -6,6 +6,7 @@ import { LoaderCircle, Pencil, Trophy, X } from "lucide-react";
 import { saveGoals } from "@/lib/workspaceActions";
 import { fieldCls } from "./LeadDrawer";
 import { initials } from "./LeadsBoard";
+import { btn } from "./ui";
 
 export type Goals = { leads: number | null; visits: number | null; sales: number | null; revenue: number | null };
 export type GoalsActual = { leads: number; visits: number; sales: number; revenue: number; spend: number };
@@ -54,7 +55,7 @@ export function GoalsView({
             Dia {elapsed} de {daysInMonth} · o ideal é estar em {expectedPct}% de cada meta
           </p>
         </div>
-        <button onClick={() => setEditing(true)} className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border border-white/[0.08] bg-white/[0.05] px-4 text-[14px] font-medium">
+        <button onClick={() => setEditing(true)} className={btn.smSecondary}>
           <Pencil className="size-4" /> {goals ? "Editar metas" : "Definir metas"}
         </button>
       </div>
@@ -172,7 +173,7 @@ function GoalsSheet({ ctx, month, goals, onClose }: { ctx: { clientId: string; t
           {field("revenue", "Faturamento (R$)", "Ex.: 500000")}
         </div>
         {error && <p className="mt-3 rounded-xl bg-red-500/10 px-4 py-3 text-[14px] text-red-300">{error}</p>}
-        <button onClick={save} disabled={pending} className="mt-5 inline-flex h-12 w-full items-center justify-center rounded-full bg-white text-[15px] font-semibold text-black disabled:opacity-60">
+        <button onClick={save} disabled={pending} className={btn.primary + " mt-5 w-full"}>
           {pending ? <LoaderCircle className="size-5 animate-spin" /> : "Salvar metas"}
         </button>
       </div>

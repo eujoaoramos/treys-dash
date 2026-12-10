@@ -162,7 +162,7 @@ export function AppShell({
 
       {/* ---------- conteúdo ---------- */}
       <main className="min-w-0 flex-1 px-4 pb-[calc(env(safe-area-inset-bottom)+96px)] pt-6 md:px-8 md:pb-12 md:pt-10 lg:px-10">
-        <div className="mx-auto max-w-6xl">
+        <div className="mx-auto min-w-0 max-w-6xl">
           <div className="mb-6 flex flex-wrap items-end gap-3 md:mb-8">
             <div className="min-w-0 flex-1">
               <p className="text-[13px] text-p-subtle first-letter:uppercase">{dateLabel}</p>

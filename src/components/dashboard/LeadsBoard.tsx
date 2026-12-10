@@ -6,6 +6,7 @@ import type { CampaignOption, Lead } from "@/types";
 import { LEAD_CHANNELS, channelLabel } from "@/lib/leadSources";
 import { LeadDrawer, stageOf } from "./LeadDrawer";
 import { cn } from "@/lib/utils";
+import { btn } from "./ui";
 
 const money = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
 const day = (iso: string) => new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
@@ -63,7 +64,7 @@ export function LeadsBoard({
             className="h-11 w-full rounded-full border border-white/[0.08] bg-white/[0.04] pl-10 pr-4 text-[15px] text-p-fg outline-none placeholder:text-p-subtle focus:border-white/20"
           />
         </label>
-        <button onClick={() => setOpen("new")} className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-white px-4 text-[14px] font-semibold text-black">
+        <button onClick={() => setOpen("new")} aria-label="Novo lead" className={cn(btn.primary, "w-11 px-0 sm:w-auto sm:px-5")}>
           <Plus className="size-4" /> <span className="hidden sm:inline">Novo lead</span>
         </button>
       </div>

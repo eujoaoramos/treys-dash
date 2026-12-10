@@ -3,16 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { nanoid } from "nanoid";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { supabaseServer } from "@/lib/supabase/server";
+import { requireAdmin } from "@/lib/adminAuth";
 
-/** Toda ação daqui exige o login de admin (Supabase) — ações de servidor são endpoints públicos. */
-async function requireAdmin() {
-  const supabase = await supabaseServer();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) throw new Error("Acesso negado.");
-}
 
 function slugify(text: string) {
   return (

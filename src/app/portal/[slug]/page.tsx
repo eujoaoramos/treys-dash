@@ -36,7 +36,7 @@ export default async function PortalClientPage({
     .eq("user_id", userId)
     .eq("client_id", client.id)
     .maybeSingle();
-  if (!link) notFound();
+  if (!link) redirect("/portal");
 
   const since = resolvedSearchParams.since || format(subDays(new Date(), 28), "yyyy-MM-dd");
   const until = resolvedSearchParams.until || format(new Date(), "yyyy-MM-dd");

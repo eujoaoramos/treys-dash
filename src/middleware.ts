@@ -40,7 +40,9 @@ export default clerkMiddleware(async (auth, req) => {
     return checkAdminAuth(req);
   }
 
-  const isPortalRoute = pathname.startsWith("/portal") && pathname !== "/portal/login";
+  // telas públicas do portal: entrar/criar conta e a volta do login com Google
+  const isPublicPortal = pathname === "/portal/login" || pathname === "/portal/sso-callback";
+  const isPortalRoute = pathname.startsWith("/portal") && !isPublicPortal;
   if (isPortalRoute) {
     const { userId } = await auth();
     if (!userId) {

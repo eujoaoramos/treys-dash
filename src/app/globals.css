@@ -25,76 +25,55 @@ body {
  * Pra trocar a identidade visual, mexa só nas variáveis abaixo.
  */
 .portal-theme {
-  --p-bg: 5 5 7;
+  /* Clean Dark — ver docs/design-system.md */
+  --p-bg: 10 10 10;
   --p-surface: 255 255 255;
-  --p-surface-a: 0.045;
+  --p-surface-a: 0.04;
   --p-surface2-a: 0.07;
   --p-line: 255 255 255;
   --p-line-a: 0.09;
   --p-line-strong-a: 0.18;
-  --p-fg: 244 244 245;
-  --p-fg2: 212 212 216;
-  --p-muted: 161 161 170;
-  --p-subtle: 113 113 122;
-  --p-accent: 139 125 255;
-  --p-accent-fg: 196 189 255;
-  /* degradê iridescente (pedra opala) usado em logo, destaques e botões */
-  --p-iris: linear-gradient(120deg, #7dd3fc 0%, #a78bfa 35%, #f0abfc 65%, #fcd5b5 100%);
+  --p-fg: 250 250 250;
+  --p-fg2: 212 212 212;
+  --p-muted: 163 163 163;
+  --p-subtle: 115 115 115;
+  --p-accent: 250 250 250;
+  --p-accent-fg: 250 250 250;
+  /* "iris" virou um brilho neutro (branco → cinza), sem cor decorativa */
+  --p-iris: linear-gradient(90deg, #fafafa 0%, #a3a3a3 100%);
 
   color-scheme: dark;
+  /* tipografia do sistema: SF Pro no Mac/iPhone, Inter/Segoe/Roboto nos demais */
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   background-color: rgb(var(--p-bg));
-  background-image: radial-gradient(
-      ellipse 80% 45% at 50% -8%,
-      rgba(148, 163, 184, 0.22) 0%,
-      rgba(148, 163, 184, 0.06) 45%,
-      transparent 75%
-    ),
-    radial-gradient(ellipse 60% 40% at 85% 110%, rgba(139, 125, 255, 0.08) 0%, transparent 70%);
-  background-attachment: fixed;
   color: rgb(var(--p-fg));
 }
 
-/* cartões de vidro: leve brilho na borda de cima, como nos cards do Opal */
+/* cartão: superfície sólida + borda fina (sem degradê, sem sombra colorida) */
 .portal-theme .glass {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.025));
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 10px 40px -20px rgba(0, 0, 0, 0.8);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  background: #141414;
+  border: 1px solid #232323;
 }
 
-/* marca provisória: "pedra" iridescente no lugar do quadrado roxo */
+/* marca provisória: ponto branco com leve relevo */
 .brand-mark {
-  background: var(--p-iris);
-  box-shadow: 0 0 18px rgba(167, 139, 250, 0.45), inset 0 0 6px rgba(255, 255, 255, 0.6);
-  border-radius: 38% 62% 55% 45% / 45% 40% 60% 55%;
+  background: radial-gradient(circle at 35% 30%, #ffffff 0%, #d4d4d4 45%, #737373 100%);
+  border-radius: 9999px;
 }
 
 .text-iris {
-  background: var(--p-iris);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: #a3a3a3;
 }
 
-/* botão principal em pílula com brilho iridescente nas bordas */
+/* botão principal: só um brilho branco discreto no hover */
 .btn-glow {
-  position: relative;
-  isolation: isolate;
+  transition: box-shadow 0.2s;
 }
-.btn-glow::before {
-  content: "";
-  position: absolute;
-  inset: -1px;
-  border-radius: inherit;
-  background: var(--p-iris);
-  filter: blur(10px);
-  opacity: 0.35;
-  z-index: -1;
-  transition: opacity 0.2s;
-}
-.btn-glow:hover::before {
-  opacity: 0.6;
+.btn-glow:hover {
+  box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.08);
 }
 
 .portal-theme select option {
@@ -154,6 +133,15 @@ body {
   }
   50% {
     transform: translateY(-8px) rotate(6deg);
+  }
+}
+
+@keyframes drawer-in {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
   }
 }
 

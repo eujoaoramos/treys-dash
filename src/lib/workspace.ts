@@ -1,0 +1,73 @@
+import "server-only";
+import { supabaseAdmin } from "@/lib/supabase/admin";
+import { FUNNEL_SALE, FUNNEL_SCHEDULED } from "@/lib/leadSources";
+import type { Lead } from "@/types";
+import type { Task } from "@/components/dashboard/AgendaView";
+import type { Goals, GoalsActual, RankRow } from "@/components/dashboard/GoalsView";
+
+/**
+ * Dados das ferramentas do portal (Agenda, Metas, preferências, contas).
+ * Se a migração ainda não foi rodada, as consultas falham em silêncio e as
+ * telas mostram estado vazio — o painel principal continua funcionando.
+ */
+export async function getWorkspaceData(clientId: string, leads: Lead[]) {
+  const db = supabaseAdmin();
+  const now = new Date();
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+  const monthKey = `${monthStart.getFullYear()}-${String(monthStart.getMonth() + 1).padStart(2, "0")}-01`;
+  const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+  const iso = (d: Date) => d.toISOString().slice(0, 10);
+  const from = new Date(now.getTime() - 45 * 86_400_000).toISOString();
+  const to = new Date(now.getTime() + 120 * 86_400_000).toISOString();
+
+  const [tasksRes, goalsRes, prefsRes, metaMonthRes, accountsRes, lastSyncRes] = await Promise.all([
+    db.from("tasks").select("id, title, kind, due_at, done, lead_id, notes").eq("client_id", clientId).gte("due_at", from).lte("due_at", to).order("due_at"),
+    db.from("goals").select("leads, visits, sales, revenue").eq("client_id", clientId).eq("month", monthKey).maybeSingle(),
+    db.from("dashboard_prefs").select("metrics").eq("client_id", clientId).maybeSingle(),
+    db.from("metrics_daily").select("leads, spend").eq("client_id", clientId).gte("date", iso(monthStart)).lte("date", iso(monthEnd)),
+    db.from("ad_accounts").select("id, meta_account_id, label, created_at").eq("client_id", clientId),
+    db.from("metrics_daily").select("date").eq("client_id", clientId).order("date", { ascending: false }).limit(1).maybeSingle(),
+  ]);
+
+  // Resultado do mês: leads/investido da Meta + visitas/vendas/faturado do CRM
+  const inMonth = (l: Lead) => new Date(l.created_at) >= monthStart;
+  const monthLeads = leads.filter(inMonth);
+  const sold = monthLeads.filter((l) => FUNNEL_SALE.includes(l.stage));
+  const actual: GoalsActual = {
+    leads: (metaMonthRes.data || []).reduce((s, r: any) => s + (r.leads || 0), 0),
+    spend: (metaMonthRes.data || []).reduce((s, r: any) => s + Number(r.spend || 0), 0),
+    visits: monthLeads.filter((l) => FUNNEL_SCHEDULED.includes(l.stage)).length,
+    sales: sold.length,
+    revenue: sold.reduce((s, l) => s + (Number(l.value) || 0), 0),
+  };
+
+  // Ranking por responsável (leads do mês)
+  const rank = new Map<string, RankRow>();
+  monthLeads.forEach((l) => {
+    const name = l.responsavel?.trim();
+    if (!name) return;
+    const r = rank.get(name) || { name, leads: 0, sales: 0, revenue: 0 };
+    r.leads += 1;
+    if (FUNNEL_SALE.includes(l.stage)) {
+      r.sales += 1;
+      r.revenue += Number(l.value) || 0;
+    }
+    rank.set(name, r);
+  });
+  const ranking = Array.from(rank.values()).sort((a, b) => b.sales - a.sales || b.revenue - a.revenue || b.leads - a.leads);
+
+  return {
+    tasks: (tasksRes.data || []) as Task[],
+    tasksReady: !tasksRes.error,
+    month: monthKey,
+    goals: (goalsRes.data as Goals | null) || null,
+    actual,
+    ranking,
+    metrics: (prefsRes.data?.metrics as string[] | undefined) || null,
+    adAccounts: (accountsRes.data || []) as { id: string; meta_account_id: string; label: string | null; created_at: string }[],
+    lastSync: (lastSyncRes.data as any)?.date as string | undefined,
+    pendingToday: (tasksRes.data || []).filter((t: any) => !t.done && new Date(t.due_at) <= new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59)).length,
+  };
+}
+
+export type WorkspaceData = Awaited<ReturnType<typeof getWorkspaceData>>;

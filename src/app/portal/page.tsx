@@ -1,18 +1,15 @@
 import { redirect } from "next/navigation";
-import { Inter } from "next/font/google";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { AccessStatus } from "@/components/auth/AccessStatus";
+import { AccessPending, Onboarding } from "@/components/tl/Onboarding";
 
 export const dynamic = "force-dynamic";
-
-const inter = Inter({ subsets: ["latin"], display: "swap" });
 
 /**
  * Porta de entrada do portal depois do login:
  * - login ligado a um cliente (aprovado) → vai pro painel do cliente
- * - senão, mostra o andamento do pedido de acesso (em análise / recusado)
- *   ou pede os dados da empresa, se ainda não houver pedido.
+ * - sem pedido ainda → onboarding em etapas (dados da empresa)
+ * - com pedido → andamento (em análise / recusado)
  */
 export default async function PortalIndex() {
   const { userId } = await auth();
@@ -39,14 +36,17 @@ export default async function PortalIndex() {
   ]);
   const email = user?.primaryEmailAddress?.emailAddress;
 
+  if (!request) {
+    const defaultName = [user?.firstName, user?.lastName].filter(Boolean).join(" ");
+    return <Onboarding defaultName={defaultName} email={email} />;
+  }
+
   return (
-    <div className={inter.className}>
-      <AccessStatus
-        status={request?.status === "rejected" ? "rejected" : request ? "pending" : "missing"}
-        email={email}
-        companyName={request?.trade_name || request?.company_name}
-        note={request?.review_note}
-      />
-    </div>
+    <AccessPending
+      status={request.status === "rejected" ? "rejected" : "pending"}
+      email={email}
+      companyName={request.trade_name || request.company_name}
+      note={request.review_note}
+    />
   );
 }

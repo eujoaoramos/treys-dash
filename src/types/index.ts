@@ -99,6 +99,7 @@ export type Lead = {
   campaign_id: string | null;
   responsavel: string | null;
   stage: LeadStage;
+  stage_changed_at?: string | null;
   status: "novo" | "agendado" | "compareceu" | "venda" | "perdido";
   value: number | null;
   created_at: string;
@@ -107,6 +108,8 @@ export type Lead = {
 /** Métricas já somadas, prontas para os cards do dashboard. */
 export type DashboardSummary = {
   impressions: number;
+  /** soma do alcance diário (aproximação: a Meta não soma alcance entre dias) */
+  reach: number;
   clicks: number;
   spend: number;
   leads: number;

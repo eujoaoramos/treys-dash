@@ -1,0 +1,547 @@
+"use client";
+
+import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { useSignIn, useSignUp } from "@clerk/nextjs";
+import { ChevronLeft, Mail, Smartphone } from "lucide-react";
+import { AuthShell, ScreenTitle } from "./AuthShell";
+import { Alert, Button, Divider, GoogleGlyph, PasswordInput, PasswordStrength, TextField } from "./ui";
+import { clerkErrorCode, clerkErrorMessage } from "@/components/auth/clerkErrors";
+import { formatPhone, onlyDigits } from "@/lib/documents";
+import type { AuthSettings } from "@/lib/clerkSettings";
+
+type Mode = "login" | "signup";
+type Screen =
+  | "start"
+  | "email"
+  | "login-code"
+  | "phone"
+  | "phone-code"
+  | "forgot"
+  | "forgot-code"
+  | "signup-email"
+  | "signup-password"
+  | "signup-code";
+
+const isEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.trim());
+
+/**
+ * Acesso ao TrueLead® em etapas, no estilo dos melhores CRMs: primeiro só o
+ * método (Google, e-mail ou celular), depois a verificação. Os dados da
+ * empresa ficam pro onboarding, já com a conta criada.
+ */
+export function AuthFlow({ initialMode, settings }: { initialMode: Mode; settings: AuthSettings }) {
+  const router = useRouter();
+  const { signIn } = useSignIn();
+  const { signUp } = useSignUp();
+  const ready = !!signIn && !!signUp;
+
+  const [mode, setMode] = useState<Mode>(initialMode);
+  const [screen, setScreen] = useState<Screen>("start");
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
+
+  const go = (s: Screen) => {
+    setError(null);
+    setInfo(null);
+    setScreen(s);
+  };
+  const switchMode = (m: Mode) => {
+    setMode(m);
+    setPassword("");
+    go("start");
+    window.history.replaceState(null, "", m === "signup" ? "/portal/login?modo=criar" : "/portal/login");
+  };
+  const toPortal = () => {
+    router.push("/portal");
+    router.refresh();
+  };
+
+  /** Executa uma etapa mostrando carregando/erro de forma uniforme. */
+  async function run(key: string, fn: () => Promise<string | void>) {
+    if (!ready || busy) return;
+    setBusy(key);
+    setError(null);
+    setInfo(null);
+    try {
+      const msg = await fn();
+      if (msg) setError(msg);
+    } catch (err) {
+      setError(clerkErrorMessage(err));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  /* ---------------------------------------------------------------- Google */
+  const google = () =>
+    run("google", async () => {
+      const params = {
+        strategy: "oauth_google" as const,
+        redirectUrl: "/portal",
+        redirectCallbackUrl: "/portal/sso-callback",
+      };
+      const { error } = mode === "signup" ? await signUp!.sso(params) : await signIn!.sso(params);
+      if (error) return clerkErrorMessage(error);
+    });
+
+  /* --------------------------------------------------------- entrar e-mail */
+  const finishSignIn = async () => {
+    const { error } = await signIn!.finalize();
+    if (error) return clerkErrorMessage(error);
+    toPortal();
+  };
+
+  const emailLogin = (e: FormEvent) => {
+    e.preventDefault();
+    run("email", async () => {
+      const { error } = await signIn!.password({ emailAddress: email.trim(), password });
+      if (error) {
+        if (clerkErrorCode(error) === "session_exists") return toPortal();
+        return clerkErrorMessage(error);
+      }
+      if (signIn!.status === "complete") return finishSignIn();
+      if (signIn!.status === "needs_client_trust" || signIn!.status === "needs_second_factor") {
+        if (!signIn!.supportedSecondFactors.some((f) => f.strategy === "email_code")) {
+          return "Esse login pede uma verificação extra que ainda não está disponível aqui.";
+        }
+        const { error: sendErr } = await signIn!.mfa.sendEmailCode();
+        if (sendErr) return clerkErrorMessage(sendErr);
+        go("login-code");
+        return;
+      }
+      return `Não foi possível entrar (status: ${signIn!.status}).`;
+    });
+  };
+
+  const loginCode = (code: string) =>
+    run("code", async () => {
+      const { error } = await signIn!.mfa.verifyEmailCode({ code });
+      if (error) return clerkErrorMessage(error);
+      if (signIn!.status === "complete") return finishSignIn();
+      return `Não foi possível entrar (status: ${signIn!.status}).`;
+    });
+
+  /* -------------------------------------------------------- entrar celular */
+  const phoneE164 = () => `+55${onlyDigits(phone)}`;
+  const sendPhoneCode = (e?: FormEvent) => {
+    e?.preventDefault();
+    run("phone", async () => {
+      if (onlyDigits(phone).length < 10) return "Informe o celular com DDD.";
+      const { error } = await signIn!.phoneCode.sendCode({ phoneNumber: phoneE164() });
+      if (error) {
+        if (clerkErrorCode(error) === "form_identifier_not_found") {
+          return "Não achamos uma conta com esse celular. Entre com e-mail ou Google — depois você pode adicionar o celular no seu perfil.";
+        }
+        return clerkErrorMessage(error);
+      }
+      if (screen === "phone") go("phone-code");
+      else setInfo("Código reenviado.");
+    });
+  };
+  const phoneCode = (code: string) =>
+    run("code", async () => {
+      const { error } = await signIn!.phoneCode.verifyCode({ code });
+      if (error) return clerkErrorMessage(error);
+      if (signIn!.status === "complete") return finishSignIn();
+      return `Não foi possível entrar (status: ${signIn!.status}).`;
+    });
+
+  /* ------------------------------------------------------ esqueci a senha */
+  const sendReset = (e?: FormEvent) => {
+    e?.preventDefault();
+    run("forgot", async () => {
+      if (!isEmail(email)) return "Informe um e-mail válido.";
+      const { error } = await signIn!.create({ identifier: email.trim() });
+      if (error) return clerkErrorMessage(error);
+      const { error: sendErr } = await signIn!.resetPasswordEmailCode.sendCode();
+      if (sendErr) return clerkErrorMessage(sendErr);
+      if (screen === "forgot") go("forgot-code");
+      else setInfo("Código reenviado.");
+    });
+  };
+  const resetPassword = (code: string) =>
+    run("code", async () => {
+      if (password.length < settings.passwordMinLength) {
+        return `A nova senha precisa ter pelo menos ${settings.passwordMinLength} caracteres.`;
+      }
+      const { error } = await signIn!.resetPasswordEmailCode.verifyCode({ code });
+      if (error) return clerkErrorMessage(error);
+      const { error: pwErr } = await signIn!.resetPasswordEmailCode.submitPassword({
+        password,
+        signOutOfOtherSessions: true,
+      });
+      if (pwErr) return clerkErrorMessage(pwErr);
+      if (signIn!.status === "complete") return finishSignIn();
+      return `Não foi possível concluir (status: ${signIn!.status}).`;
+    });
+
+  /* ------------------------------------------------------------ criar conta */
+  const signupEmail = (e: FormEvent) => {
+    e.preventDefault();
+    if (!isEmail(email)) return setError("Informe um e-mail válido.");
+    go("signup-password");
+  };
+  const signupPassword = (e: FormEvent) => {
+    e.preventDefault();
+    run("signup", async () => {
+      if (password.length < settings.passwordMinLength) {
+        return `A senha precisa ter pelo menos ${settings.passwordMinLength} caracteres.`;
+      }
+      const { error } = await signUp!.password({
+        emailAddress: email.trim(),
+        password,
+        unsafeMetadata: { source: "portal-signup" },
+      });
+      if (error) return clerkErrorMessage(error);
+      if (signUp!.missingFields.includes("protect_check")) {
+        return "Não foi possível concluir a verificação anti-robô. Recarregue a página e tente de novo.";
+      }
+      const { error: sendErr } = await signUp!.verifications.sendEmailCode();
+      if (sendErr) return clerkErrorMessage(sendErr);
+      go("signup-code");
+    });
+  };
+  const signupCode = (code: string) =>
+    run("code", async () => {
+      const { error } = await signUp!.verifications.verifyEmailCode({ code });
+      if (error) return clerkErrorMessage(error);
+      if (signUp!.status !== "complete") {
+        return `A conta ainda pede: ${signUp!.missingFields.join(", ") || signUp!.status}.`;
+      }
+      const { error: finErr } = await signUp!.finalize();
+      if (finErr) return clerkErrorMessage(finErr);
+      toPortal();
+    });
+  const resendSignup = () =>
+    run("resend", async () => {
+      const { error } = await signUp!.verifications.sendEmailCode();
+      if (error) return clerkErrorMessage(error);
+      setInfo("Código reenviado.");
+    });
+
+  /* ----------------------------------------------------------------- telas */
+  const back = (to: Screen) => (
+    <button
+      type="button"
+      onClick={() => go(to)}
+      className="mb-6 inline-flex items-center gap-1 text-[15px] text-white/55 transition-colors hover:text-white"
+    >
+      <ChevronLeft className="size-[18px]" /> Voltar
+    </button>
+  );
+  const messages = (
+    <>
+      {error && <Alert>{error}</Alert>}
+      {info && <Alert tone="info">{info}</Alert>}
+    </>
+  );
+
+  let body: ReactNode = null;
+
+  if (screen === "start") {
+    const login = mode === "login";
+    body = (
+      <>
+        <ScreenTitle
+          title={login ? "Entrar no TrueLead®" : "Crie sua conta"}
+          subtitle={
+            login
+              ? "Acompanhe campanhas, leads e vendas da sua empresa."
+              : "Leva menos de 2 minutos. Seu acesso é liberado após a aprovação da nossa equipe."
+          }
+        />
+        <div className="space-y-3">
+          {settings.google && (
+            <Button variant="primary" onClick={google} busy={busy === "google"} disabled={!ready} icon={<GoogleGlyph />}>
+              Continuar com Google
+            </Button>
+          )}
+          <Button
+            variant="secondary"
+            onClick={() => go(login ? "email" : "signup-email")}
+            disabled={!ready}
+            icon={<Mail className="size-5" />}
+          >
+            Continuar com e-mail
+          </Button>
+          {login && settings.phone && (
+            <Button variant="secondary" onClick={() => go("phone")} disabled={!ready} icon={<Smartphone className="size-5" />}>
+              Continuar com celular
+            </Button>
+          )}
+        </div>
+        {(error || info) && <div className="mt-4 space-y-3">{messages}</div>}
+        <div className="my-8">
+          <Divider />
+        </div>
+        <p className="text-[15px] text-white/55">
+          {login ? "Ainda não tem conta?" : "Já tem conta?"}{" "}
+          <button
+            type="button"
+            onClick={() => switchMode(login ? "signup" : "login")}
+            className="font-semibold text-white underline-offset-4 hover:underline"
+          >
+            {login ? "Criar conta" : "Entrar"}
+          </button>
+        </p>
+        <p className="mt-6 text-[12px] leading-relaxed text-white/40">
+          Ao continuar, você concorda com os{" "}
+          <a href="/termos" className="underline underline-offset-2 hover:text-white/70">
+            Termos de Uso
+          </a>{" "}
+          e com a{" "}
+          <a href="/privacidade" className="underline underline-offset-2 hover:text-white/70">
+            Política de Privacidade
+          </a>
+          .
+        </p>
+      </>
+    );
+  }
+
+  if (screen === "email") {
+    body = (
+      <form onSubmit={emailLogin} className="space-y-5">
+        {back("start")}
+        <ScreenTitle title="Entrar com e-mail" />
+        <TextField
+          id="email"
+          label="E-mail"
+          type="email"
+          autoComplete="email"
+          inputMode="email"
+          required
+          autoFocus
+          placeholder="voce@empresa.com"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+        />
+        <PasswordInput
+          id="password"
+          name="password"
+          autoComplete="current-password"
+          value={password}
+          onChange={setPassword}
+          aside={
+            <button type="button" onClick={() => go("forgot")} className="text-[13px] text-white/55 hover:text-white">
+              Esqueceu a senha?
+            </button>
+          }
+        />
+        {messages}
+        <Button type="submit" busy={busy === "email"}>
+          Entrar
+        </Button>
+      </form>
+    );
+  }
+
+  if (screen === "phone") {
+    body = (
+      <form onSubmit={sendPhoneCode} className="space-y-5">
+        {back("start")}
+        <ScreenTitle title="Entrar com celular" subtitle="Enviaremos um código por SMS." />
+        <TextField
+          id="phone"
+          label="Celular"
+          type="tel"
+          inputMode="tel"
+          autoComplete="tel-national"
+          prefix="+55"
+          required
+          autoFocus
+          placeholder="(47) 99999-0000"
+          value={phone}
+          onChange={(e) => setPhone(formatPhone(e.target.value))}
+        />
+        {messages}
+        <Button type="submit" busy={busy === "phone"}>
+          Enviar código
+        </Button>
+      </form>
+    );
+  }
+
+  if (screen === "forgot") {
+    body = (
+      <form onSubmit={sendReset} className="space-y-5">
+        {back("email")}
+        <ScreenTitle title="Redefinir senha" subtitle="Enviaremos um código para o seu e-mail." />
+        <TextField
+          id="forgot-email"
+          label="E-mail"
+          type="email"
+          autoComplete="email"
+          required
+          autoFocus
+          placeholder="voce@empresa.com"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+        />
+        {messages}
+        <Button type="submit" busy={busy === "forgot"}>
+          Enviar código
+        </Button>
+      </form>
+    );
+  }
+
+  if (screen === "signup-email") {
+    body = (
+      <form onSubmit={signupEmail} className="space-y-5">
+        {back("start")}
+        <ScreenTitle title="Qual é o seu e-mail?" subtitle="Use o e-mail da empresa, se tiver." />
+        <TextField
+          id="signup-email"
+          label="E-mail"
+          type="email"
+          autoComplete="email"
+          inputMode="email"
+          required
+          autoFocus
+          placeholder="voce@empresa.com"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+        />
+        {messages}
+        <Button type="submit">Continuar</Button>
+      </form>
+    );
+  }
+
+  if (screen === "signup-password") {
+    body = (
+      <form onSubmit={signupPassword} className="space-y-5">
+        {back("signup-email")}
+        <ScreenTitle title="Crie uma senha" subtitle={<>Para entrar como <span className="text-white">{email}</span>.</>} />
+        <div>
+          <PasswordInput
+            id="signup-password"
+            name="password"
+            label="Senha"
+            autoComplete="new-password"
+            autoFocus
+            value={password}
+            onChange={setPassword}
+          />
+          <PasswordStrength value={password} minLength={settings.passwordMinLength} />
+        </div>
+        {messages}
+        <Button type="submit" busy={busy === "signup"}>
+          Criar conta
+        </Button>
+      </form>
+    );
+  }
+
+  if (screen === "login-code" || screen === "phone-code" || screen === "signup-code" || screen === "forgot-code") {
+    const cfg = {
+      "login-code": { title: "Confirme que é você", sub: "Esse aparelho é novo. Enviamos um código para o seu e-mail.", submit: loginCode, resend: () => run("resend", async () => { const { error } = await signIn!.mfa.sendEmailCode(); if (error) return clerkErrorMessage(error); setInfo("Código reenviado."); }), backTo: "email" as Screen },
+      "phone-code": { title: "Digite o código", sub: `Enviamos um SMS para +55 ${phone}.`, submit: phoneCode, resend: () => sendPhoneCode(), backTo: "phone" as Screen },
+      "signup-code": { title: "Confirme seu e-mail", sub: `Enviamos um código para ${email}.`, submit: signupCode, resend: resendSignup, backTo: "signup-password" as Screen },
+      "forgot-code": { title: "Nova senha", sub: `Digite o código enviado para ${email} e escolha a nova senha.`, submit: resetPassword, resend: () => sendReset(), backTo: "forgot" as Screen },
+    }[screen];
+    body = (
+      <CodeScreen
+        key={screen}
+        title={cfg.title}
+        subtitle={cfg.sub}
+        busy={busy === "code"}
+        onSubmit={cfg.submit}
+        onResend={cfg.resend}
+        back={back(cfg.backTo)}
+        messages={messages}
+        extra={
+          screen === "forgot-code" ? (
+            <div>
+              <PasswordInput id="new-password" name="new-password" label="Nova senha" autoComplete="new-password" value={password} onChange={setPassword} />
+              <PasswordStrength value={password} minLength={settings.passwordMinLength} />
+            </div>
+          ) : null
+        }
+        autoSubmit={screen !== "forgot-code"}
+        submitLabel={screen === "forgot-code" ? "Salvar e entrar" : "Confirmar"}
+      />
+    );
+  }
+
+  return (
+    <AuthShell>
+      <div key={screen} className="animate-[fade-up_.35s_ease-out_both]">
+        {body}
+      </div>
+    </AuthShell>
+  );
+}
+
+/** Código de 6 dígitos num campo só; confirma sozinho ao completar. */
+function CodeScreen({
+  title,
+  subtitle,
+  busy,
+  onSubmit,
+  onResend,
+  back,
+  messages,
+  extra,
+  autoSubmit,
+  submitLabel,
+}: {
+  title: string;
+  subtitle: string;
+  busy: boolean;
+  onSubmit: (code: string) => void;
+  onResend: () => void;
+  back: ReactNode;
+  messages: ReactNode;
+  extra?: ReactNode;
+  autoSubmit: boolean;
+  submitLabel: string;
+}) {
+  const [code, setCode] = useState("");
+  const submitted = useRef("");
+  const submit = (e?: FormEvent) => {
+    e?.preventDefault();
+    if (code.length === 6) onSubmit(code);
+  };
+  return (
+    <form onSubmit={submit} className="space-y-5">
+      {back}
+      <ScreenTitle title={title} subtitle={subtitle} />
+      <input
+        aria-label="Código de verificação"
+        inputMode="numeric"
+        autoComplete="one-time-code"
+        autoFocus
+        maxLength={6}
+        value={code}
+        onChange={(e) => {
+          const v = onlyDigits(e.target.value).slice(0, 6);
+          setCode(v);
+          if (autoSubmit && v.length === 6 && submitted.current !== v) {
+            submitted.current = v;
+            onSubmit(v);
+          }
+        }}
+        placeholder="••••••"
+        className="h-16 w-full rounded-[16px] bg-white/[0.06] text-center font-mono text-[30px] tracking-[0.6em] text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)] outline-none placeholder:text-white/20 focus:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.28),0_0_0_4px_rgba(255,255,255,0.06)]"
+      />
+      {extra}
+      {messages}
+      <Button type="submit" busy={busy} disabled={code.length < 6}>
+        {submitLabel}
+      </Button>
+      <p className="text-[14px] text-white/45">
+        Não recebeu?{" "}
+        <button type="button" onClick={onResend} className="font-medium text-white/80 hover:text-white">
+          Reenviar código
+        </button>
+      </p>
+    </form>
+  );
+}

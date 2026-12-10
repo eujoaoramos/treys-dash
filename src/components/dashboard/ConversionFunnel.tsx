@@ -1,13 +1,14 @@
 import type { DashboardSummary } from "@/types";
 
 // degraus do funil: do azul-gelo ao lilás/rosa, como os reflexos da opala
+// degraus em cinza: do mais claro (topo) ao branco (venda) — sem cor decorativa
 const RAMP = [
-  "linear-gradient(90deg, rgba(125,211,252,0.30), rgba(125,211,252,0.12))",
-  "linear-gradient(90deg, rgba(147,197,253,0.34), rgba(147,197,253,0.12))",
-  "linear-gradient(90deg, rgba(167,139,250,0.42), rgba(167,139,250,0.14))",
-  "linear-gradient(90deg, rgba(192,132,252,0.48), rgba(192,132,252,0.16))",
-  "linear-gradient(90deg, rgba(240,171,252,0.52), rgba(240,171,252,0.18))",
-  "linear-gradient(90deg, rgba(252,213,181,0.60), rgba(252,213,181,0.20))",
+  "rgba(255,255,255,0.10)",
+  "rgba(255,255,255,0.14)",
+  "rgba(255,255,255,0.20)",
+  "rgba(255,255,255,0.28)",
+  "rgba(255,255,255,0.40)",
+  "rgba(255,255,255,0.92)",
 ];
 
 export function ConversionFunnel({ summary }: { summary: DashboardSummary }) {
@@ -48,7 +49,7 @@ export function ConversionFunnel({ summary }: { summary: DashboardSummary }) {
                     boxShadow: "inset 0 1px 0 rgba(255,255,255,0.12)",
                   }}
                 >
-                  <span className="text-xs font-semibold text-p-fg">
+                  <span className={`text-xs font-semibold tabular-nums ${i === 5 ? "text-black" : "text-p-fg"}`}>
                     {stage.value.toLocaleString("pt-BR")}
                   </span>
                 </div>

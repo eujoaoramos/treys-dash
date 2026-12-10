@@ -181,14 +181,16 @@ function summarize(daily: any[]): DashboardSummary {
       acc.impressions += row.impressions;
       acc.clicks += row.clicks;
       acc.spend += Number(row.spend);
+      acc.reach += Number(row.reach || 0);
       acc.leads += row.leads;
       return acc;
     },
-    { impressions: 0, clicks: 0, spend: 0, leads: 0 }
+    { impressions: 0, clicks: 0, spend: 0, leads: 0, reach: 0 }
   );
 
   return {
     impressions: totals.impressions,
+    reach: totals.reach,
     clicks: totals.clicks,
     spend: totals.spend,
     leads: totals.leads,

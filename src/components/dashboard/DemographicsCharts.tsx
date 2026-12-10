@@ -14,7 +14,7 @@ import {
 } from "recharts";
 import type { MetricsBreakdown } from "@/types";
 
-const CATEGORY_COLORS = ["#a78bfa", "#5eead4", "#f0abfc", "#7dd3fc", "#fcd5b5"];
+const CATEGORY_COLORS = ["#FAFAFA", "#A3A3A3", "#737373", "#D4D4D4", "#525252", "#E5E5E5", "#404040"];
 
 function aggregate(rows: MetricsBreakdown[], dimension: string, metric: "leads" | "impressions") {
   const map = new Map<string, number>();

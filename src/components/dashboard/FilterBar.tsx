@@ -18,6 +18,7 @@ export function FilterBar({
   objectives,
   clientId,
   basePath,
+  token,
 }: {
   since: string;
   until: string;
@@ -28,6 +29,7 @@ export function FilterBar({
   view: string;
   objectives: { value: string; label: string }[];
   clientId: string;
+  token?: string;
   basePath: string;
 }) {
   const router = useRouter();
@@ -42,7 +44,7 @@ export function FilterBar({
     setSyncing(true);
     setSyncMsg(null);
     try {
-      await syncClientNow(clientId, basePath);
+      await syncClientNow({ clientId, token });
       setSyncMsg("Dados atualizados agora.");
       router.refresh();
     } catch (e: any) {
@@ -66,13 +68,13 @@ export function FilterBar({
 
   const activeCount = [objective, campaign, channel].filter(Boolean).length;
   const selectCls =
-    "h-11 w-full rounded-xl border border-p-line bg-p-surface px-3 text-sm text-p-fg md:h-auto md:w-auto md:py-2";
+    "h-11 w-full rounded-full border border-p-line bg-p-surface px-3 text-sm text-p-fg md:h-auto md:w-auto md:py-2";
 
   // Os mesmos controles servem pras duas versões: em linha no desktop e
   // dentro do painel de baixo no celular.
   const controls = (
     <>
-      <div className="flex h-11 items-center gap-2 rounded-xl border border-p-line bg-p-surface px-3 text-sm md:h-auto md:py-2">
+      <div className="flex h-11 items-center gap-2 rounded-full border border-p-line bg-p-surface px-3 text-sm md:h-auto md:py-2">
         <input
           type="date"
           value={since}
@@ -141,11 +143,11 @@ export function FilterBar({
   );
 
   const viewToggle = (
-    <div className="flex items-center rounded-xl border border-p-line bg-p-surface p-1 text-sm">
+    <div className="flex items-center rounded-full border border-p-line bg-p-surface p-1 text-sm">
       <button
         type="button"
         onClick={() => updateParams({ view: "" })}
-        className={`min-h-9 rounded-lg px-3 transition ${
+        className={`min-h-9 rounded-full px-3.5 transition ${
           view !== "planilha" ? "bg-p-fg text-p-bg" : "text-p-fg2"
         }`}
       >
@@ -154,7 +156,7 @@ export function FilterBar({
       <button
         type="button"
         onClick={() => updateParams({ view: "planilha" })}
-        className={`min-h-9 rounded-lg px-3 transition ${
+        className={`min-h-9 rounded-full px-3.5 transition ${
           view === "planilha" ? "bg-p-fg text-p-bg" : "text-p-fg2"
         }`}
       >
@@ -170,12 +172,12 @@ export function FilterBar({
         <button
           type="button"
           onClick={() => setSheetOpen(true)}
-          className="flex h-11 items-center gap-2 rounded-xl border border-p-line bg-p-surface px-3 text-sm font-medium text-p-fg"
+          className="flex h-11 items-center gap-2 rounded-full border border-p-line bg-p-surface px-3 text-sm font-medium text-p-fg"
         >
           <NavIcon name="filtros" className="h-[18px] w-[18px]" />
           Filtros
           {activeCount > 0 && (
-            <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-[#7f77dd] px-1.5 text-[11px] text-white">
+            <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-white px-1.5 text-[11px] text-black">
               {activeCount}
             </span>
           )}
@@ -187,7 +189,7 @@ export function FilterBar({
           disabled={syncing}
           aria-label="Atualizar dados da Meta"
           title="Busca os dados mais recentes direto da Meta agora"
-          className="flex h-11 w-11 items-center justify-center rounded-xl border border-p-line bg-p-surface text-p-fg disabled:opacity-50"
+          className="flex h-11 w-11 items-center justify-center rounded-full border border-p-line bg-p-surface text-p-fg disabled:opacity-50"
         >
           <span className={syncing ? "animate-spin" : ""}>↻</span>
         </button>
@@ -208,7 +210,7 @@ export function FilterBar({
             onClick={handleSync}
             disabled={syncing}
             title="Busca os dados mais recentes direto da Meta agora"
-            className="flex items-center gap-2 rounded-xl border border-p-line bg-p-surface px-3 py-2 text-sm font-medium text-p-fg disabled:opacity-50"
+            className="flex items-center gap-2 rounded-full border border-p-line bg-p-surface px-3 py-2 text-sm font-medium text-p-fg disabled:opacity-50"
           >
             <span className={syncing ? "animate-spin" : ""}>↻</span>
             {syncing ? "Atualizando…" : "Atualizar dados"}
@@ -222,7 +224,7 @@ export function FilterBar({
       {sheetOpen && (
         <div className="fixed inset-0 z-50 md:hidden" role="dialog" aria-modal="true" aria-label="Filtros">
           <div className="absolute inset-0 bg-black/60" onClick={() => setSheetOpen(false)} />
-          <div className="absolute inset-x-0 bottom-0 max-h-[85vh] overflow-y-auto rounded-t-[28px] border-t border-p-line bg-[#0e0e12] px-4 pb-[calc(env(safe-area-inset-bottom)+16px)] pt-3 shadow-2xl animate-[sheet-up_.22s_ease-out]">
+          <div className="absolute inset-x-0 bottom-0 max-h-[85vh] overflow-y-auto rounded-t-[28px] border-t border-p-line bg-[#0E0E0E] px-4 pb-[calc(env(safe-area-inset-bottom)+16px)] pt-3 shadow-2xl animate-[sheet-up_.22s_ease-out]">
             <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-p-line-strong" />
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-base font-semibold">Filtros</h2>
@@ -240,7 +242,7 @@ export function FilterBar({
             <button
               type="button"
               onClick={() => setSheetOpen(false)}
-              className="mt-5 h-12 w-full rounded-xl bg-p-fg text-sm font-medium text-p-bg"
+              className="mt-5 h-12 w-full rounded-full bg-p-fg text-sm font-medium text-p-bg"
             >
               {isPending ? "Atualizando…" : "Ver resultados"}
             </button>

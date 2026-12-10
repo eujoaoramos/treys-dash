@@ -3,6 +3,8 @@ export const dynamic = "force-dynamic";
 import { validateClientToken } from "@/lib/clientAccess";
 import { getDashboardData, getCampaignObjectives, mergeLeadFunnel, filterCrmLeads } from "@/lib/metrics";
 import { DashboardView } from "@/components/dashboard/DashboardView";
+import { parseSection } from "@/lib/sections";
+import { getWorkspaceData } from "@/lib/workspace";
 import { format, subDays } from "date-fns";
 
 export default async function ClientDashboardPage({
@@ -43,10 +45,7 @@ export default async function ClientDashboardPage({
   const campaign = resolvedSearchParams.campaign || "";
   const channel = resolvedSearchParams.channel || "";
   const view = resolvedSearchParams.view === "planilha" ? "planilha" : "funil";
-  const section =
-    resolvedSearchParams.section === "leads" || resolvedSearchParams.section === "crm" || resolvedSearchParams.section === "configuracoes"
-      ? (resolvedSearchParams.section as "leads" | "crm" | "configuracoes")
-      : "painel";
+  const section = parseSection(resolvedSearchParams.section);
 
   const [
     {
@@ -69,6 +68,7 @@ export default async function ClientDashboardPage({
   const crmFilter = { since, until, campaignIds: objectiveCampaignIds, channel };
   const fullSummary = mergeLeadFunnel(summary, leads, crmFilter);
   const panelLeads = filterCrmLeads(leads, crmFilter);
+  const workspace = await getWorkspaceData(client.id, leads);
 
   return (
     <DashboardView
@@ -91,6 +91,7 @@ export default async function ClientDashboardPage({
       basePath={`/${slug}`}
       leads={leads}
       campaigns={campaigns}
+      workspace={workspace}
       token={resolvedSearchParams.token}
     />
   );

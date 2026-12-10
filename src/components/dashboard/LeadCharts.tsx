@@ -17,7 +17,7 @@ import { useEffect, useState } from "react";
 import type { CampaignOption, CampaignRow, Lead } from "@/types";
 import { channelLabel } from "@/lib/leadSources";
 
-const CATEGORY_COLORS = ["#a78bfa", "#5eead4", "#f0abfc", "#7dd3fc", "#fcd5b5", "#fca5a5", "#71717a"];
+const CATEGORY_COLORS = ["#FAFAFA", "#A3A3A3", "#737373", "#D4D4D4", "#525252", "#E5E5E5", "#404040"];
 const tooltipStyle = { background: "rgba(17,17,20,0.92)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 12, fontSize: 12, color: "#f4f4f5" };
 
 const shortDate = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;

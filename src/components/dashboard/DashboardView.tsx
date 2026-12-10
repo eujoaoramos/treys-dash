@@ -1,4 +1,3 @@
-import { KpiCard } from "./KpiCard";
 import { CreativesTable } from "./CreativesTable";
 import { DemographicsCharts } from "./DemographicsCharts";
 import { LeadCharts } from "./LeadCharts";
@@ -6,29 +5,25 @@ import { VideoFunnel } from "./VideoFunnel";
 import { ConversionFunnel } from "./ConversionFunnel";
 import { FilterBar } from "./FilterBar";
 import { SpreadsheetView } from "./SpreadsheetView";
-import { PortalLayout, type NavItem } from "./PortalLayout";
+import { AppShell, type NavItem } from "./AppShell";
 import { LeadsBoard } from "./LeadsBoard";
-import { CrmKanbanMock } from "./CrmKanbanMock";
+import { KanbanBoard } from "./KanbanBoard";
+import { AgendaView } from "./AgendaView";
+import { GoalsView } from "./GoalsView";
+import { MetricsGrid } from "./MetricsGrid";
+import { IntegrationsView } from "./IntegrationsView";
+import { ProfileView, type ProfileData } from "./ProfileView";
+import { PortalLogoutButton } from "./PortalLogoutButton";
 import { SettingsMock } from "./SettingsMock";
-import { PreviewBanner } from "./PreviewBanner";
+import { ComingSoonSection, SetupGuide } from "./ComingSoon";
+import { SECTIONS, type SectionKey } from "@/lib/sections";
 import { objectiveLabel } from "@/lib/objectives";
+import type { WorkspaceData } from "@/lib/workspace";
 import type { Client, DashboardSummary, MetricsBreakdown, AdCreative, CampaignRow, Lead, CampaignOption } from "@/types";
-
-const currency = (v: number) => `R$ ${v.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`;
-
-type Section = "painel" | "leads" | "crm" | "configuracoes";
 
 function buildHref(
   basePath: string,
-  params: {
-    token?: string;
-    since?: string;
-    until?: string;
-    objective?: string;
-    campaign?: string;
-    channel?: string;
-    section?: Section;
-  }
+  params: { token?: string; since?: string; until?: string; objective?: string; campaign?: string; channel?: string; section?: SectionKey },
 ) {
   const usp = new URLSearchParams();
   if (params.token) usp.set("token", params.token);
@@ -41,6 +36,22 @@ function buildHref(
   const qs = usp.toString();
   return qs ? `${basePath}?${qs}` : basePath;
 }
+
+/** Saudação no fuso de Brasília (o servidor roda em UTC). */
+function greetingNow(firstName?: string) {
+  const hour = Number(new Date().toLocaleString("en-US", { timeZone: "America/Sao_Paulo", hour: "numeric", hour12: false }));
+  const g = hour >= 5 && hour < 12 ? "Bom dia" : hour >= 12 && hour < 18 ? "Boa tarde" : "Boa noite";
+  return firstName ? `${g}, ${firstName}.` : `${g}.`;
+}
+
+const TITLES: Partial<Record<SectionKey, string>> = {
+  leads: "Leads",
+  kanban: "Kanban",
+  agenda: "Agenda",
+  metas: "Metas",
+  integracoes: "Integrações",
+  perfil: "Seu perfil",
+};
 
 export function DashboardView({
   client,
@@ -64,6 +75,8 @@ export function DashboardView({
   channel = "",
   dailySeries = [],
   panelLeads = [],
+  workspace,
+  profile = null,
 }: {
   client: Client;
   summary: DashboardSummary;
@@ -76,7 +89,7 @@ export function DashboardView({
   objective: string;
   view: string;
   objectives: string[];
-  section?: Section;
+  section?: SectionKey;
   basePath: string;
   token?: string;
   showLogout?: boolean;
@@ -86,93 +99,84 @@ export function DashboardView({
   channel?: string;
   dailySeries?: { date: string; leads: number; spend: number }[];
   panelLeads?: Lead[];
+  workspace: WorkspaceData;
+  profile?: ProfileData | null;
 }) {
   const common = { token, since, until, objective, campaign, channel };
+  const href = (s: SectionKey) => buildHref(basePath, { ...common, section: s });
 
-  const navItems: NavItem[] = [
-    { key: "painel", label: "Painel", href: buildHref(basePath, { ...common, section: "painel" }), active: section === "painel" },
-    { key: "leads", label: "Leads", href: buildHref(basePath, { ...common, section: "leads" }), active: section === "leads" },
-    { key: "crm", label: "CRM", href: buildHref(basePath, { ...common, section: "crm" }), active: section === "crm", badge: "Prévia" },
-    { key: "configuracoes", label: "Configurações", href: buildHref(basePath, { ...common, section: "configuracoes" }), active: section === "configuracoes", badge: "Prévia" },
-  ];
+  const navItems: NavItem[] = SECTIONS.map((sec) => ({
+    key: sec.key,
+    label: sec.label,
+    short: sec.short,
+    soon: sec.soon,
+    primary: sec.primary,
+    hidden: "hidden" in sec ? sec.hidden : false,
+    group: sec.group,
+    href: href(sec.key),
+    active: section === sec.key,
+  }));
+  const soonSection = SECTIONS.find((sec) => sec.key === section && sec.soon);
+  const fullName = profile ? `${profile.firstName} ${profile.lastName}`.trim() : "";
+  const dateLabel = new Date().toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "long", day: "2-digit", month: "long" });
+  const greeting = section === "painel" ? greetingNow(profile?.firstName) : TITLES[section] || SECTIONS.find((s) => s.key === section)?.label || "";
 
   return (
-    <PortalLayout client={client} navItems={navItems} showLogout={showLogout}>
-      {section === "leads" && (
-        <LeadsBoard clientId={client.id} basePath={basePath} leads={leads} campaigns={campaigns} />
+    <AppShell
+      clientName={client.name}
+      navItems={navItems}
+      user={profile ? { name: fullName || profile.email, email: profile.email, profileHref: href("perfil") } : null}
+      greeting={greeting}
+      dateLabel={dateLabel}
+      pendingToday={section === "painel" ? workspace.pendingToday : 0}
+      agendaHref={href("agenda")}
+      signOut={showLogout ? <PortalLogoutButton /> : undefined}
+    >
+      {section === "leads" && <LeadsBoard clientId={client.id} token={token} leads={leads} campaigns={campaigns} />}
+      {section === "kanban" && <KanbanBoard clientId={client.id} token={token} leads={leads} campaigns={campaigns} />}
+      {section === "agenda" && <AgendaView clientId={client.id} token={token} tasks={workspace.tasks} leads={leads} />}
+      {section === "metas" && (
+        <GoalsView clientId={client.id} token={token} month={workspace.month} goals={workspace.goals} actual={workspace.actual} ranking={workspace.ranking} />
       )}
+      {section === "integracoes" && <IntegrationsView accounts={workspace.adAccounts} lastSync={workspace.lastSync} />}
+      {section === "perfil" && <ProfileView profile={profile} integrationsHref={href("integracoes")} />}
 
-      {section === "crm" && (
-        <>
-          <PreviewBanner text="Pré-visualização do CRM — kanban personalizável, ainda não conectado a leads reais." />
-          <CrmKanbanMock />
-        </>
-      )}
-
-      {section === "configuracoes" && (
-        <>
-          <PreviewBanner text="Pré-visualização das Configurações — os controles abaixo ainda não têm efeito real." />
-          <SettingsMock />
-        </>
+      {soonSection && (
+        <ComingSoonSection feature={soonSection.key}>{section === "configuracoes" ? <SettingsMock /> : undefined}</ComingSoonSection>
       )}
 
       {section === "painel" && (
-        <>
-          <FilterBar
-            since={since}
-            until={until}
-            objective={objective}
-            campaign={campaign}
-            channel={channel}
-            campaigns={campaigns}
-            view={view}
-            objectives={objectives.map((o) => ({ value: o, label: objectiveLabel(o) }))}
-            clientId={client.id}
-            basePath={basePath}
-          />
-
-          {view === "planilha" ? (
-            <SpreadsheetView rows={campaignRows} />
-          ) : (
-            <div className="space-y-6">
-              <ConversionFunnel summary={summary} />
-
-              <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">
-                <KpiCard label="Impressões" value={summary.impressions.toLocaleString("pt-BR")} />
-                <KpiCard label="Cliques" value={summary.clicks.toLocaleString("pt-BR")} />
-                <KpiCard label="Investido" value={currency(summary.spend)} />
-                <KpiCard label="Leads" value={summary.leads.toLocaleString("pt-BR")} />
-                <KpiCard label="CTR" value={`${summary.ctr.toFixed(2)}%`} />
-                <KpiCard label="C/clique" value={currency(summary.cpc)} />
-                <KpiCard label="C/Lead" value={currency(summary.costPerLead)} />
-                <KpiCard label="Agendaram" value={summary.scheduled.toLocaleString("pt-BR")} />
+        <div className="space-y-8">
+          <SetupGuide hasAdAccount={workspace.adAccounts.length > 0} hasLeads={leads.length > 0} />
+          <div>
+            <FilterBar
+              since={since}
+              until={until}
+              objective={objective}
+              campaign={campaign}
+              channel={channel}
+              campaigns={campaigns}
+              view={view}
+              objectives={objectives.map((o) => ({ value: o, label: objectiveLabel(o) }))}
+              clientId={client.id}
+              token={token}
+              basePath={basePath}
+            />
+            {view === "planilha" ? (
+              <SpreadsheetView rows={campaignRows} />
+            ) : (
+              <div className="space-y-8">
+                <MetricsGrid clientId={client.id} token={token} summary={summary} crmLeads={panelLeads.length} selected={workspace.metrics} />
+                <ConversionFunnel summary={summary} />
+                <LeadCharts dailySeries={dailySeries} campaignRows={campaignRows} panelLeads={panelLeads} campaigns={campaigns} />
+                <DemographicsCharts breakdown={breakdown} />
+                <CreativesTable creatives={creatives} />
+                <VideoFunnel {...videoTotals} />
               </div>
-
-              <div className="grid grid-cols-2 gap-3 md:gap-4 md:grid-cols-3">
-                <KpiCard label="Compareceram" value={summary.attended.toLocaleString("pt-BR")} />
-                <KpiCard label="Vendas" value={summary.sales.toLocaleString("pt-BR")} />
-                <KpiCard
-                  label="Faturado"
-                  value={summary.revenue > 0 ? currency(summary.revenue) : "—"}
-                />
-              </div>
-
-              <LeadCharts
-                dailySeries={dailySeries}
-                campaignRows={campaignRows}
-                panelLeads={panelLeads}
-                campaigns={campaigns}
-              />
-
-              <DemographicsCharts breakdown={breakdown} />
-
-              <CreativesTable creatives={creatives} />
-
-              <VideoFunnel {...videoTotals} />
-            </div>
-          )}
-        </>
+            )}
+          </div>
+        </div>
       )}
-    </PortalLayout>
+    </AppShell>
   );
 }

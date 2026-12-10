@@ -1,15 +1,23 @@
 "use server";
 
-import { supabaseAdmin } from "@/lib/supabase/admin";
 import { revalidatePath } from "next/cache";
 import { nanoid } from "nanoid";
+import { supabaseAdmin } from "@/lib/supabase/admin";
 import { LEAD_CHANNELS } from "@/lib/leadSources";
+import { STAGES } from "@/lib/leadsMock";
+import { assertClientAccess, type ClientCtx } from "@/lib/clientGuard";
 
-/** Garante que a campanha escolhida é mesmo desse cliente (senão ignora). */
+/**
+ * Ações de leads (lista, Kanban, notas). Toda ação confere o acesso ao
+ * cliente — pelo token do link ou pelo login do portal — antes de mexer
+ * no banco.
+ */
+
+const STAGE_IDS = new Set<string>(STAGES.map((s) => s.id));
+
 async function checkCampaign(clientId: string, campaignId: string | null) {
   if (!campaignId) return null;
-  const db = supabaseAdmin();
-  const { data } = await db
+  const { data } = await supabaseAdmin()
     .from("campaigns")
     .select("id")
     .eq("id", campaignId)
@@ -18,79 +26,119 @@ async function checkCampaign(clientId: string, campaignId: string | null) {
   return data ? campaignId : null;
 }
 
-/**
- * Ações de CRM dos leads — usadas direto pelo cliente no dashboard dele
- * (tanto no link com token quanto no portal com login). O clientId e o
- * basePath vêm presos (bind) na própria página, que já validou o acesso
- * antes de renderizar o componente, então essas actions confiam neles.
- */
+export type LeadInput = {
+  name: string;
+  phone?: string;
+  email?: string;
+  product?: string;
+  origin?: string;
+  channel?: string;
+  campaign_id?: string;
+  responsavel?: string;
+  stage?: string;
+  value?: string | number | null;
+};
 
-function readLeadForm(formData: FormData) {
-  const name = String(formData.get("name") || "").trim();
-  const phone = String(formData.get("phone") || "").trim();
-  const email = String(formData.get("email") || "").trim();
-  const product = String(formData.get("product") || "").trim();
-  const origin = String(formData.get("origin") || "").trim();
-  const channel = String(formData.get("channel") || "").trim();
-  const campaignId = String(formData.get("campaign_id") || "").trim();
-  const responsavel = String(formData.get("responsavel") || "").trim();
-  const stage = String(formData.get("stage") || "sem_atendimento").trim();
-  const valueRaw = String(formData.get("value") || "").trim();
-  const value = valueRaw ? Number(valueRaw.replace(",", ".")) : null;
-
+function clean(input: LeadInput) {
+  const s = (v?: string | null) => (v == null ? "" : String(v)).trim();
+  const valueRaw = s(input.value as any).replace(/\./g, "").replace(",", ".");
+  const value = valueRaw ? Number(valueRaw) : null;
+  const stage = s(input.stage) || "sem_atendimento";
   return {
-    name: name || null,
-    phone: phone || null,
-    email: email || null,
-    product: product || null,
-    origin: origin || null,
-    channel: LEAD_CHANNELS.some((c) => c.id === channel) ? channel : null,
-    campaign_id: campaignId || null,
-    responsavel: responsavel || null,
-    stage,
+    name: s(input.name) || null,
+    phone: s(input.phone) || null,
+    email: s(input.email) || null,
+    product: s(input.product) || null,
+    origin: s(input.origin) || null,
+    channel: LEAD_CHANNELS.some((c) => c.id === s(input.channel)) ? s(input.channel) : null,
+    campaign_id: s(input.campaign_id) || null,
+    responsavel: s(input.responsavel) || null,
+    stage: STAGE_IDS.has(stage) ? stage : "sem_atendimento",
     value: value != null && !Number.isNaN(value) ? value : null,
   };
 }
 
-export async function createLead(clientId: string, basePath: string, formData: FormData) {
-  const fields = readLeadForm(formData);
+export async function createLead(ctx: ClientCtx, input: LeadInput) {
+  await assertClientAccess(ctx);
+  const fields = clean(input);
   if (!fields.name) throw new Error("Informe o nome do lead.");
-  fields.campaign_id = await checkCampaign(clientId, fields.campaign_id);
-
-  const db = supabaseAdmin();
-  const { error } = await db.from("leads").insert({
-    client_id: clientId,
-    imobilead_lead_id: `manual_${nanoid(12)}`,
-    status: "novo",
-    ...fields,
-  });
-  if (error) throw new Error(error.message);
-  revalidatePath(basePath);
-}
-
-export async function updateLead(
-  leadId: string,
-  clientId: string,
-  basePath: string,
-  formData: FormData
-) {
-  const fields = readLeadForm(formData);
-  if (!fields.name) throw new Error("Informe o nome do lead.");
-  fields.campaign_id = await checkCampaign(clientId, fields.campaign_id);
-
-  const db = supabaseAdmin();
-  const { error } = await db
+  fields.campaign_id = await checkCampaign(ctx.clientId, fields.campaign_id);
+  const { data, error } = await supabaseAdmin()
     .from("leads")
-    .update(fields)
-    .eq("id", leadId)
-    .eq("client_id", clientId);
+    .insert({ client_id: ctx.clientId, imobilead_lead_id: `manual_${nanoid(12)}`, status: "novo", ...fields })
+    .select("*")
+    .single();
   if (error) throw new Error(error.message);
-  revalidatePath(basePath);
+  revalidatePath("/", "layout");
+  return data;
 }
 
-export async function deleteLead(leadId: string, clientId: string, basePath: string) {
+export async function updateLead(ctx: ClientCtx, leadId: string, input: LeadInput) {
+  await assertClientAccess(ctx);
+  const fields = clean(input);
+  if (!fields.name) throw new Error("Informe o nome do lead.");
+  fields.campaign_id = await checkCampaign(ctx.clientId, fields.campaign_id);
   const db = supabaseAdmin();
-  const { error } = await db.from("leads").delete().eq("id", leadId).eq("client_id", clientId);
+  const { data: current } = await db.from("leads").select("stage").eq("id", leadId).eq("client_id", ctx.clientId).single();
+  const patch: Record<string, unknown> = { ...fields };
+  if (current && current.stage !== fields.stage) patch.stage_changed_at = new Date().toISOString();
+  const { error } = await db.from("leads").update(patch).eq("id", leadId).eq("client_id", ctx.clientId);
   if (error) throw new Error(error.message);
-  revalidatePath(basePath);
+  revalidatePath("/", "layout");
+}
+
+/** Arrastar no Kanban: só muda a etapa. */
+export async function moveLeadStage(ctx: ClientCtx, leadId: string, stage: string) {
+  await assertClientAccess(ctx);
+  if (!STAGE_IDS.has(stage)) throw new Error("Etapa inválida.");
+  const { error } = await supabaseAdmin()
+    .from("leads")
+    .update({ stage, stage_changed_at: new Date().toISOString() })
+    .eq("id", leadId)
+    .eq("client_id", ctx.clientId);
+  if (error) throw new Error(error.message);
+  revalidatePath("/", "layout");
+}
+
+export async function deleteLead(ctx: ClientCtx, leadId: string) {
+  await assertClientAccess(ctx);
+  const { error } = await supabaseAdmin().from("leads").delete().eq("id", leadId).eq("client_id", ctx.clientId);
+  if (error) throw new Error(error.message);
+  revalidatePath("/", "layout");
+}
+
+/* ------------------------------------------------------------------ notas */
+
+export type LeadNote = { id: string; body: string; author: string | null; created_at: string };
+
+export async function listLeadNotes(ctx: ClientCtx, leadId: string): Promise<LeadNote[]> {
+  await assertClientAccess(ctx);
+  const { data } = await supabaseAdmin()
+    .from("lead_notes")
+    .select("id, body, author, created_at")
+    .eq("client_id", ctx.clientId)
+    .eq("lead_id", leadId)
+    .order("created_at", { ascending: false });
+  return (data || []) as LeadNote[];
+}
+
+export async function addLeadNote(ctx: ClientCtx, leadId: string, body: string, author?: string) {
+  await assertClientAccess(ctx);
+  const text = body.trim();
+  if (!text) throw new Error("Escreva a anotação.");
+  const db = supabaseAdmin();
+  const { data: lead } = await db.from("leads").select("id").eq("id", leadId).eq("client_id", ctx.clientId).maybeSingle();
+  if (!lead) throw new Error("Lead não encontrado.");
+  const { data, error } = await db
+    .from("lead_notes")
+    .insert({ client_id: ctx.clientId, lead_id: leadId, body: text.slice(0, 4000), author: author?.slice(0, 80) || null })
+    .select("id, body, author, created_at")
+    .single();
+  if (error) throw new Error(error.message);
+  return data as LeadNote;
+}
+
+export async function deleteLeadNote(ctx: ClientCtx, noteId: string) {
+  await assertClientAccess(ctx);
+  await supabaseAdmin().from("lead_notes").delete().eq("id", noteId).eq("client_id", ctx.clientId);
 }

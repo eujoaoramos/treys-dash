@@ -1,9 +1,11 @@
 import { redirect, notFound } from "next/navigation";
 export const dynamic = "force-dynamic";
-import { auth } from "@clerk/nextjs/server";
+import { auth, currentUser } from "@clerk/nextjs/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { getDashboardData, getCampaignObjectives, mergeLeadFunnel, filterCrmLeads } from "@/lib/metrics";
 import { DashboardView } from "@/components/dashboard/DashboardView";
+import { parseSection } from "@/lib/sections";
+import { getWorkspaceData } from "@/lib/workspace";
 import { format, subDays } from "date-fns";
 
 export default async function PortalClientPage({
@@ -44,10 +46,7 @@ export default async function PortalClientPage({
   const campaign = resolvedSearchParams.campaign || "";
   const channel = resolvedSearchParams.channel || "";
   const view = resolvedSearchParams.view === "planilha" ? "planilha" : "funil";
-  const section =
-    resolvedSearchParams.section === "leads" || resolvedSearchParams.section === "crm" || resolvedSearchParams.section === "configuracoes"
-      ? (resolvedSearchParams.section as "leads" | "crm" | "configuracoes")
-      : "painel";
+  const section = parseSection(resolvedSearchParams.section);
 
   const [
     {
@@ -71,6 +70,22 @@ export default async function PortalClientPage({
   const fullSummary = mergeLeadFunnel(summary, leads, crmFilter);
   const panelLeads = filterCrmLeads(leads, crmFilter);
 
+  const [workspace, user, { data: profileRow }] = await Promise.all([
+    getWorkspaceData(client.id, leads),
+    currentUser(),
+    db.from("access_requests").select("phone, role").eq("user_id", userId).maybeSingle(),
+  ]);
+  const profile = user
+    ? {
+        firstName: user.firstName || "",
+        lastName: user.lastName || "",
+        email: user.primaryEmailAddress?.emailAddress || "",
+        phone: profileRow?.phone || "",
+        role: profileRow?.role || "",
+        companyName: client.name,
+      }
+    : null;
+
   return (
     <DashboardView
       client={client}
@@ -92,6 +107,8 @@ export default async function PortalClientPage({
       basePath={`/portal/${slug}`}
       leads={leads}
       campaigns={campaigns}
+      workspace={workspace}
+      profile={profile}
       showLogout
     />
   );

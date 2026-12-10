@@ -12,6 +12,24 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "rejected", label: "Recusados" },
 ];
 
+const ROLE_LABEL: Record<string, string> = {
+  dono: "Dono(a) / sócio(a)",
+  diretor: "Diretor(a)",
+  marketing: "Marketing",
+  vendas: "Gestor(a) de vendas",
+  corretor: "Corretor(a) / vendedor(a)",
+  outro: "Outro",
+};
+const GOAL_LABEL: Record<string, string> = {
+  campanhas: "acompanhar campanhas",
+  leads: "organizar leads",
+  whatsapp: "atender pelo WhatsApp",
+  funil: "controlar o funil",
+  relatorios: "relatórios",
+  automacoes: "automatizar follow-ups",
+};
+const CRM_LABEL: Record<string, string> = { nenhum: "Não usa", planilha: "Planilha", "outro-crm": "Outro CRM" };
+
 const dateFmt = (iso: string) =>
   new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
@@ -67,7 +85,7 @@ export default async function AccessRequestsPage({
         const approve = approveAccessRequest.bind(null, r.id);
         const reject = rejectAccessRequest.bind(null, r.id);
         const reopen = reopenAccessRequest.bind(null, r.id);
-        const doc = r.person_type === "pj" ? formatCNPJ(r.document) : formatCPF(r.document);
+        const doc = r.document ? (r.person_type === "pj" ? formatCNPJ(r.document) : formatCPF(r.document)) : null;
         const suggested = r.trade_name || r.company_name;
         return (
           <div key={r.id} className="card space-y-4">
@@ -80,8 +98,8 @@ export default async function AccessRequestsPage({
             </div>
 
             <dl className="grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
-              <Info label={r.person_type === "pj" ? "CNPJ" : "CPF"} value={`${doc} · ${r.person_type === "pj" ? "Pessoa jurídica" : "Pessoa física"}`} />
-              <Info label="Responsável" value={r.name} />
+              {doc && <Info label={r.person_type === "pj" ? "CNPJ" : "CPF"} value={doc} />}
+              <Info label="Responsável" value={[r.name, r.role && ROLE_LABEL[r.role]].filter(Boolean).join(" · ")} />
               <Info label="E-mail" value={r.email} />
               <Info
                 label="WhatsApp"
@@ -96,6 +114,13 @@ export default async function AccessRequestsPage({
                 }
               />
               <Info label="Segmento" value={r.segment || "—"} />
+              <Info label="Equipe" value={r.company_size ? `${r.company_size} pessoa(s)` : "—"} />
+              <Info label="Quer resolver" value={(r.goals || []).map((g: string) => GOAL_LABEL[g] || g).join(", ") || "—"} />
+              <Info label="CRM atual" value={CRM_LABEL[r.current_crm] || "—"} />
+              <Info
+                label="Cadastro"
+                value={`${r.auth_method === "google" ? "Google" : "E-mail"}${r.accepted_terms_at ? " · aceitou os termos" : ""}${r.marketing_opt_in ? " · aceita novidades" : ""}`}
+              />
               {r.clients && (
                 <Info
                   label="Cliente ligado"

@@ -61,6 +61,18 @@ export function AuthFlow({ initialMode, settings }: { initialMode: Mode; setting
     router.refresh();
   };
 
+  /**
+   * Erro do Clerk → mensagem. "session_exists" (já existe uma sessão aberta
+   * neste navegador) não é erro pra pessoa: só leva ela pro portal.
+   */
+  const fail = (err: unknown): string | undefined => {
+    if (clerkErrorCode(err) === "session_exists") {
+      toPortal();
+      return undefined;
+    }
+    return clerkErrorMessage(err);
+  };
+
   /** Executa uma etapa mostrando carregando/erro de forma uniforme. */
   async function run(key: string, fn: () => Promise<string | void>) {
     if (!ready || busy) return;
@@ -71,7 +83,7 @@ export function AuthFlow({ initialMode, settings }: { initialMode: Mode; setting
       const msg = await fn();
       if (msg) setError(msg);
     } catch (err) {
-      setError(clerkErrorMessage(err));
+      setError(fail(err) || null);
     } finally {
       setBusy(null);
     }
@@ -86,13 +98,13 @@ export function AuthFlow({ initialMode, settings }: { initialMode: Mode; setting
         redirectCallbackUrl: "/portal/sso-callback",
       };
       const { error } = mode === "signup" ? await signUp!.sso(params) : await signIn!.sso(params);
-      if (error) return clerkErrorMessage(error);
+      if (error) return fail(error);
     });
 
   /* --------------------------------------------------------- entrar e-mail */
   const finishSignIn = async () => {
     const { error } = await signIn!.finalize();
-    if (error) return clerkErrorMessage(error);
+    if (error) return fail(error);
     toPortal();
   };
 
@@ -101,8 +113,7 @@ export function AuthFlow({ initialMode, settings }: { initialMode: Mode; setting
     run("email", async () => {
       const { error } = await signIn!.password({ emailAddress: email.trim(), password });
       if (error) {
-        if (clerkErrorCode(error) === "session_exists") return toPortal();
-        return clerkErrorMessage(error);
+        return fail(error);
       }
       if (signIn!.status === "complete") return finishSignIn();
       if (signIn!.status === "needs_client_trust" || signIn!.status === "needs_second_factor") {
@@ -110,7 +121,7 @@ export function AuthFlow({ initialMode, settings }: { initialMode: Mode; setting
           return "Esse login pede uma verificação extra que ainda não está disponível aqui.";
         }
         const { error: sendErr } = await signIn!.mfa.sendEmailCode();
-        if (sendErr) return clerkErrorMessage(sendErr);
+        if (sendErr) return fail(sendErr);
         go("login-code");
         return;
       }
@@ -121,7 +132,7 @@ export function AuthFlow({ initialMode, settings }: { initialMode: Mode; setting
   const loginCode = (code: string) =>
     run("code", async () => {
       const { error } = await signIn!.mfa.verifyEmailCode({ code });
-      if (error) return clerkErrorMessage(error);
+      if (error) return fail(error);
       if (signIn!.status === "complete") return finishSignIn();
       return `Não foi possível entrar (status: ${signIn!.status}).`;
     });
@@ -137,7 +148,7 @@ export function AuthFlow({ initialMode, settings }: { initialMode: Mode; setting
         if (clerkErrorCode(error) === "form_identifier_not_found") {
           return "Não achamos uma conta com esse celular. Entre com e-mail ou Google — depois você pode adicionar o celular no seu perfil.";
         }
-        return clerkErrorMessage(error);
+        return fail(error);
       }
       if (screen === "phone") go("phone-code");
       else setInfo("Código reenviado.");
@@ -146,7 +157,7 @@ export function AuthFlow({ initialMode, settings }: { initialMode: Mode; setting
   const phoneCode = (code: string) =>
     run("code", async () => {
       const { error } = await signIn!.phoneCode.verifyCode({ code });
-      if (error) return clerkErrorMessage(error);
+      if (error) return fail(error);
       if (signIn!.status === "complete") return finishSignIn();
       return `Não foi possível entrar (status: ${signIn!.status}).`;
     });
@@ -157,9 +168,9 @@ export function AuthFlow({ initialMode, settings }: { initialMode: Mode; setting
     run("forgot", async () => {
       if (!isEmail(email)) return "Informe um e-mail válido.";
       const { error } = await signIn!.create({ identifier: email.trim() });
-      if (error) return clerkErrorMessage(error);
+      if (error) return fail(error);
       const { error: sendErr } = await signIn!.resetPasswordEmailCode.sendCode();
-      if (sendErr) return clerkErrorMessage(sendErr);
+      if (sendErr) return fail(sendErr);
       if (screen === "forgot") go("forgot-code");
       else setInfo("Código reenviado.");
     });
@@ -170,12 +181,12 @@ export function AuthFlow({ initialMode, settings }: { initialMode: Mode; setting
         return `A nova senha precisa ter pelo menos ${settings.passwordMinLength} caracteres.`;
       }
       const { error } = await signIn!.resetPasswordEmailCode.verifyCode({ code });
-      if (error) return clerkErrorMessage(error);
+      if (error) return fail(error);
       const { error: pwErr } = await signIn!.resetPasswordEmailCode.submitPassword({
         password,
         signOutOfOtherSessions: true,
       });
-      if (pwErr) return clerkErrorMessage(pwErr);
+      if (pwErr) return fail(pwErr);
       if (signIn!.status === "complete") return finishSignIn();
       return `Não foi possível concluir (status: ${signIn!.status}).`;
     });
@@ -197,30 +208,30 @@ export function AuthFlow({ initialMode, settings }: { initialMode: Mode; setting
         password,
         unsafeMetadata: { source: "portal-signup" },
       });
-      if (error) return clerkErrorMessage(error);
+      if (error) return fail(error);
       if (signUp!.missingFields.includes("protect_check")) {
         return "Não foi possível concluir a verificação anti-robô. Recarregue a página e tente de novo.";
       }
       const { error: sendErr } = await signUp!.verifications.sendEmailCode();
-      if (sendErr) return clerkErrorMessage(sendErr);
+      if (sendErr) return fail(sendErr);
       go("signup-code");
     });
   };
   const signupCode = (code: string) =>
     run("code", async () => {
       const { error } = await signUp!.verifications.verifyEmailCode({ code });
-      if (error) return clerkErrorMessage(error);
+      if (error) return fail(error);
       if (signUp!.status !== "complete") {
         return `A conta ainda pede: ${signUp!.missingFields.join(", ") || signUp!.status}.`;
       }
       const { error: finErr } = await signUp!.finalize();
-      if (finErr) return clerkErrorMessage(finErr);
+      if (finErr) return fail(finErr);
       toPortal();
     });
   const resendSignup = () =>
     run("resend", async () => {
       const { error } = await signUp!.verifications.sendEmailCode();
-      if (error) return clerkErrorMessage(error);
+      if (error) return fail(error);
       setInfo("Código reenviado.");
     });
 
@@ -434,7 +445,7 @@ export function AuthFlow({ initialMode, settings }: { initialMode: Mode; setting
 
   if (screen === "login-code" || screen === "phone-code" || screen === "signup-code" || screen === "forgot-code") {
     const cfg = {
-      "login-code": { title: "Confirme que é você", sub: "Esse aparelho é novo. Enviamos um código para o seu e-mail.", submit: loginCode, resend: () => run("resend", async () => { const { error } = await signIn!.mfa.sendEmailCode(); if (error) return clerkErrorMessage(error); setInfo("Código reenviado."); }), backTo: "email" as Screen },
+      "login-code": { title: "Confirme que é você", sub: "Esse aparelho é novo. Enviamos um código para o seu e-mail.", submit: loginCode, resend: () => run("resend", async () => { const { error } = await signIn!.mfa.sendEmailCode(); if (error) return fail(error); setInfo("Código reenviado."); }), backTo: "email" as Screen },
       "phone-code": { title: "Digite o código", sub: `Enviamos um SMS para +55 ${phone}.`, submit: phoneCode, resend: () => sendPhoneCode(), backTo: "phone" as Screen },
       "signup-code": { title: "Confirme seu e-mail", sub: `Enviamos um código para ${email}.`, submit: signupCode, resend: resendSignup, backTo: "signup-password" as Screen },
       "forgot-code": { title: "Nova senha", sub: `Digite o código enviado para ${email} e escolha a nova senha.`, submit: resetPassword, resend: () => sendReset(), backTo: "forgot" as Screen },

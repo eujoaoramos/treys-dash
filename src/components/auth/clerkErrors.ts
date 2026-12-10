@@ -13,6 +13,7 @@ const MESSAGES: Record<string, string> = {
   verification_failed: "Muitas tentativas. Peça um novo código.",
   form_param_format_invalid: "Confira o formato do e-mail.",
   too_many_requests: "Muitas tentativas seguidas. Aguarde um pouco e tente de novo.",
+  session_exists: "Você já está conectado. Abrindo o portal…",
   user_locked: "Conta bloqueada temporariamente por excesso de tentativas.",
   protect_check_execution_failed:
     "A verificação anti-robô não pôde ser concluída. Recarregue a página e tente de novo (se usar bloqueador de anúncios, desative nesta página).",

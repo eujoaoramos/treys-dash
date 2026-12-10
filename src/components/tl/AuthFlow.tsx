@@ -3,9 +3,9 @@
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useSignIn, useSignUp } from "@clerk/nextjs";
-import { ChevronLeft, Mail, Smartphone } from "lucide-react";
+import { Mail, Smartphone } from "lucide-react";
 import { AuthShell, ScreenTitle } from "./AuthShell";
-import { Alert, Button, Divider, GoogleGlyph, PasswordInput, PasswordStrength, TextField } from "./ui";
+import { Alert, Button, GoogleGlyph, PasswordInput, PasswordStrength, TextField } from "./ui";
 import { clerkErrorCode, clerkErrorMessage } from "@/components/auth/clerkErrors";
 import { formatPhone, onlyDigits } from "@/lib/documents";
 import type { AuthSettings } from "@/lib/clerkSettings";
@@ -225,15 +225,19 @@ export function AuthFlow({ initialMode, settings }: { initialMode: Mode; setting
     });
 
   /* ----------------------------------------------------------------- telas */
-  const back = (to: Screen) => (
-    <button
-      type="button"
-      onClick={() => go(to)}
-      className="mb-6 inline-flex items-center gap-1 text-[15px] text-white/55 transition-colors hover:text-white"
-    >
-      <ChevronLeft className="size-[18px]" /> Voltar
-    </button>
-  );
+  // o "Voltar" fica no canto da moldura; aqui só dizemos pra onde ele leva
+  const BACK: Partial<Record<Screen, Screen>> = {
+    email: "start",
+    phone: "start",
+    forgot: "email",
+    "signup-email": "start",
+    "signup-password": "signup-email",
+    "login-code": "email",
+    "phone-code": "phone",
+    "signup-code": "signup-password",
+    "forgot-code": "forgot",
+  };
+  const back = (_to: Screen) => null;
   const messages = (
     <>
       {error && <Alert>{error}</Alert>}
@@ -248,11 +252,14 @@ export function AuthFlow({ initialMode, settings }: { initialMode: Mode; setting
     body = (
       <>
         <ScreenTitle
-          title={login ? "Entrar no TrueLead®" : "Crie sua conta"}
+          title={login ? "Bem-vindo de volta" : "Crie sua conta"}
           subtitle={
-            login
-              ? "Acompanhe campanhas, leads e vendas da sua empresa."
-              : "Leva menos de 2 minutos. Seu acesso é liberado após a aprovação da nossa equipe."
+            <>
+              {login ? "Primeira vez aqui?" : "Já tem conta?"}{" "}
+              <button type="button" onClick={() => switchMode(login ? "signup" : "login")} className="font-medium text-white hover:underline">
+                {login ? "Criar conta" : "Entrar"}
+              </button>
+            </>
           }
         />
         <div className="space-y-3">
@@ -261,40 +268,27 @@ export function AuthFlow({ initialMode, settings }: { initialMode: Mode; setting
               Continuar com Google
             </Button>
           )}
-          <Button
-            variant="secondary"
-            onClick={() => go(login ? "email" : "signup-email")}
-            disabled={!ready}
-            icon={<Mail className="size-5" />}
-          >
+          <Button variant="secondary" onClick={() => go(login ? "email" : "signup-email")} disabled={!ready} icon={<Mail className="size-[18px]" />}>
             Continuar com e-mail
           </Button>
           {login && settings.phone && (
-            <Button variant="secondary" onClick={() => go("phone")} disabled={!ready} icon={<Smartphone className="size-5" />}>
+            <Button variant="secondary" onClick={() => go("phone")} disabled={!ready} icon={<Smartphone className="size-[18px]" />}>
               Continuar com celular
             </Button>
           )}
         </div>
         {(error || info) && <div className="mt-4 space-y-3">{messages}</div>}
-        <div className="my-8">
-          <Divider />
-        </div>
-        <p className="text-[15px] text-white/55">
-          {login ? "Ainda não tem conta?" : "Já tem conta?"}{" "}
-          <button
-            type="button"
-            onClick={() => switchMode(login ? "signup" : "login")}
-            className="font-semibold text-white underline-offset-4 hover:underline"
-          >
-            {login ? "Criar conta" : "Entrar"}
-          </button>
-        </p>
-        <p className="mt-6 text-[12px] leading-relaxed text-white/40">
+        {!login && (
+          <p className="mt-5 text-center text-[13px] leading-relaxed text-white/45">
+            Seu acesso é liberado depois da aprovação da nossa equipe.
+          </p>
+        )}
+        <p className="mx-auto mt-8 max-w-[300px] text-center text-[12px] leading-relaxed text-white/35">
           Ao continuar, você concorda com os{" "}
           <a href="/termos" className="underline underline-offset-2 hover:text-white/70">
             Termos de Uso
           </a>{" "}
-          e com a{" "}
+          e a{" "}
           <a href="/privacidade" className="underline underline-offset-2 hover:text-white/70">
             Política de Privacidade
           </a>
@@ -306,12 +300,11 @@ export function AuthFlow({ initialMode, settings }: { initialMode: Mode; setting
 
   if (screen === "email") {
     body = (
-      <form onSubmit={emailLogin} className="space-y-5">
+      <form onSubmit={emailLogin} className="space-y-3">
         {back("start")}
         <ScreenTitle title="Entrar com e-mail" />
         <TextField
           id="email"
-          label="E-mail"
           type="email"
           autoComplete="email"
           inputMode="email"
@@ -327,28 +320,29 @@ export function AuthFlow({ initialMode, settings }: { initialMode: Mode; setting
           autoComplete="current-password"
           value={password}
           onChange={setPassword}
-          aside={
-            <button type="button" onClick={() => go("forgot")} className="text-[13px] text-white/55 hover:text-white">
-              Esqueceu a senha?
-            </button>
-          }
+          label=""
+          placeholder="Senha"
         />
         {messages}
         <Button type="submit" busy={busy === "email"}>
           Entrar
         </Button>
+        <p className="text-center">
+          <button type="button" onClick={() => go("forgot")} className="text-[14px] text-white/55 hover:text-white">
+            Esqueceu a senha?
+          </button>
+        </p>
       </form>
     );
   }
 
   if (screen === "phone") {
     body = (
-      <form onSubmit={sendPhoneCode} className="space-y-5">
+      <form onSubmit={sendPhoneCode} className="space-y-3">
         {back("start")}
         <ScreenTitle title="Entrar com celular" subtitle="Enviaremos um código por SMS." />
         <TextField
           id="phone"
-          label="Celular"
           type="tel"
           inputMode="tel"
           autoComplete="tel-national"
@@ -369,12 +363,11 @@ export function AuthFlow({ initialMode, settings }: { initialMode: Mode; setting
 
   if (screen === "forgot") {
     body = (
-      <form onSubmit={sendReset} className="space-y-5">
+      <form onSubmit={sendReset} className="space-y-3">
         {back("email")}
         <ScreenTitle title="Redefinir senha" subtitle="Enviaremos um código para o seu e-mail." />
         <TextField
           id="forgot-email"
-          label="E-mail"
           type="email"
           autoComplete="email"
           required
@@ -393,12 +386,11 @@ export function AuthFlow({ initialMode, settings }: { initialMode: Mode; setting
 
   if (screen === "signup-email") {
     body = (
-      <form onSubmit={signupEmail} className="space-y-5">
+      <form onSubmit={signupEmail} className="space-y-3">
         {back("start")}
         <ScreenTitle title="Qual é o seu e-mail?" subtitle="Use o e-mail da empresa, se tiver." />
         <TextField
           id="signup-email"
-          label="E-mail"
           type="email"
           autoComplete="email"
           inputMode="email"
@@ -416,14 +408,15 @@ export function AuthFlow({ initialMode, settings }: { initialMode: Mode; setting
 
   if (screen === "signup-password") {
     body = (
-      <form onSubmit={signupPassword} className="space-y-5">
+      <form onSubmit={signupPassword} className="space-y-3">
         {back("signup-email")}
         <ScreenTitle title="Crie uma senha" subtitle={<>Para entrar como <span className="text-white">{email}</span>.</>} />
         <div>
           <PasswordInput
             id="signup-password"
             name="password"
-            label="Senha"
+            label=""
+            placeholder="Crie uma senha"
             autoComplete="new-password"
             autoFocus
             value={password}
@@ -459,7 +452,7 @@ export function AuthFlow({ initialMode, settings }: { initialMode: Mode; setting
         extra={
           screen === "forgot-code" ? (
             <div>
-              <PasswordInput id="new-password" name="new-password" label="Nova senha" autoComplete="new-password" value={password} onChange={setPassword} />
+              <PasswordInput id="new-password" name="new-password" label="" placeholder="Nova senha" autoComplete="new-password" value={password} onChange={setPassword} />
               <PasswordStrength value={password} minLength={settings.passwordMinLength} />
             </div>
           ) : null
@@ -471,7 +464,7 @@ export function AuthFlow({ initialMode, settings }: { initialMode: Mode; setting
   }
 
   return (
-    <AuthShell>
+    <AuthShell onBack={BACK[screen] ? () => go(BACK[screen]!) : undefined}>
       <div key={screen} className="animate-[fade-up_.35s_ease-out_both]">
         {body}
       </div>
@@ -510,7 +503,7 @@ function CodeScreen({
     if (code.length === 6) onSubmit(code);
   };
   return (
-    <form onSubmit={submit} className="space-y-5">
+    <form onSubmit={submit} className="space-y-3">
       {back}
       <ScreenTitle title={title} subtitle={subtitle} />
       <input
@@ -536,7 +529,7 @@ function CodeScreen({
       <Button type="submit" busy={busy} disabled={code.length < 6}>
         {submitLabel}
       </Button>
-      <p className="text-[14px] text-white/45">
+      <p className="text-center text-[14px] text-white/45">
         Não recebeu?{" "}
         <button type="button" onClick={onResend} className="font-medium text-white/80 hover:text-white">
           Reenviar código

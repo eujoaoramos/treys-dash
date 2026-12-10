@@ -28,7 +28,7 @@ export function Button({
       {...props}
       disabled={props.disabled || busy}
       className={cn(
-        "relative inline-flex h-[52px] w-full select-none items-center justify-center gap-2.5 rounded-full px-5 text-[16px] font-semibold tracking-[-0.01em] transition-[transform,background-color,opacity,box-shadow] duration-200 active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:ring-offset-2 focus-visible:ring-offset-black",
+        "relative inline-flex h-12 w-full select-none items-center justify-center gap-2.5 rounded-full px-5 text-[15px] font-medium tracking-[-0.01em] transition-[transform,background-color,opacity,box-shadow] duration-200 active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:ring-offset-2 focus-visible:ring-offset-black",
         variant === "primary" && "bg-white text-black hover:bg-white/90",
         variant === "iris" && "btn-glow bg-white text-black hover:bg-white/90",
         variant === "secondary" &&
@@ -52,7 +52,7 @@ export function Button({
 /* ---------------------------------------------------------------- campos */
 
 const inputCls =
-  "h-[52px] w-full rounded-[14px] bg-white/[0.06] px-4 text-[17px] text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)] outline-none transition-[box-shadow,background-color] duration-200 placeholder:text-white/30 focus:bg-white/[0.08] focus:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.28),0_0_0_4px_rgba(255,255,255,0.06)] aria-[invalid=true]:shadow-[inset_0_0_0_1px_rgba(248,113,113,0.7)]";
+  "h-12 w-full rounded-[14px] bg-white/[0.05] px-4 text-[16px] text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)] outline-none transition-[box-shadow,background-color] duration-200 placeholder:text-white/30 focus:bg-white/[0.08] focus:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.28),0_0_0_4px_rgba(255,255,255,0.06)] aria-[invalid=true]:shadow-[inset_0_0_0_1px_rgba(248,113,113,0.7)]";
 
 export const TextField = forwardRef<
   HTMLInputElement,
@@ -90,9 +90,11 @@ export function PasswordInput({
   onChange,
   aside,
   autoFocus,
+  placeholder,
 }: {
   id: string;
   name: string;
+  placeholder?: string;
   label?: string;
   autoComplete?: string;
   value?: string;
@@ -103,16 +105,20 @@ export function PasswordInput({
   const [show, setShow] = useState(false);
   return (
     <div>
-      <div className="mb-2 flex items-baseline justify-between">
-        <label htmlFor={id} className="text-[13px] font-medium text-white/70">
-          {label}
-        </label>
-        {aside}
-      </div>
+      {(label || aside) && (
+        <div className="mb-2 flex items-baseline justify-between">
+          <label htmlFor={id} className="text-[13px] font-medium text-white/70">
+            {label}
+          </label>
+          {aside}
+        </div>
+      )}
       <div className="relative">
         <input
           id={id}
           name={name}
+          placeholder={placeholder}
+          aria-label={label || placeholder}
           type={show ? "text" : "password"}
           required
           autoFocus={autoFocus}
@@ -156,14 +162,14 @@ export function PasswordStrength({ value, minLength }: { value: string; minLengt
           />
         ))}
       </div>
-      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px]">
+      <div className="mt-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[12px]">
         {rules.map((r) => (
           <span key={r.label} className={cn("inline-flex items-center gap-1", r.ok ? "text-white/80" : "text-white/35")}>
             <Check className={cn("size-3.5", r.ok ? "text-emerald-400" : "text-white/20")} />
             {r.label}
           </span>
         ))}
-        {value && <span className="ml-auto text-white/50">{labels[score]}</span>}
+        {value && <span className="text-white/50">· {labels[score]}</span>}
       </div>
     </div>
   );
@@ -191,7 +197,7 @@ export function ChoiceChips<T extends string>({
     onChange(arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
   };
   return (
-    <div role={multiple ? "group" : "radiogroup"} aria-label={label} className="flex flex-wrap gap-2">
+    <div role={multiple ? "group" : "radiogroup"} aria-label={label} className="flex flex-wrap justify-center gap-2">
       {options.map((o) => {
         const on = selected(o.value);
         return (
@@ -233,10 +239,11 @@ export function Stepper({ steps, current }: { steps: string[]; current: number }
           </span>
         ))}
       </div>
-      <div className="mt-2.5 flex justify-between text-[12px] text-white/40">
+      <div className="mt-2.5 flex justify-center gap-2 text-[12px] text-white/40">
         <span>
           Etapa {Math.min(current + 1, steps.length)} de {steps.length}
         </span>
+        <span>·</span>
         <span className="text-white/70">{steps[Math.min(current, steps.length - 1)]}</span>
       </div>
     </div>

@@ -145,6 +145,27 @@ body {
   }
 }
 
+/*
+ * Fundo das telas de acesso: brilhos grandes e desfocados, quase sem
+ * saturação (cinza-azulado e um toque lilás), como nas referências.
+ */
+.auth-bg {
+  background-color: #0b0b0c;
+  background-image: radial-gradient(60% 55% at 100% 0%, rgba(190, 192, 205, 0.22) 0%, rgba(190, 192, 205, 0.06) 45%, transparent 70%),
+    radial-gradient(55% 50% at 0% 100%, rgba(150, 150, 165, 0.18) 0%, rgba(150, 150, 165, 0.05) 45%, transparent 70%),
+    radial-gradient(40% 35% at 50% 0%, rgba(140, 130, 190, 0.07) 0%, transparent 70%);
+}
+
+/* lado do formulário no desktop: os mesmos brilhos, mais discretos */
+@media (min-width: 1024px) {
+  .auth-bg-soft {
+    background-color: #0b0b0c;
+    background-image: radial-gradient(55% 50% at 100% 0%, rgba(190, 192, 205, 0.14) 0%, transparent 70%),
+      radial-gradient(50% 45% at 0% 100%, rgba(150, 150, 165, 0.1) 0%, transparent 70%);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+  }
+}
+
 /* painel de filtros do celular subindo de baixo */
 @keyframes sheet-up {
   from {

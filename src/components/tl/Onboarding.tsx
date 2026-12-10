@@ -116,7 +116,7 @@ export function Onboarding({ defaultName, email }: { defaultName?: string; email
     return (
       <AuthShell>
         <div className="animate-[fade-up_.4s_ease-out_both]">
-          <div className="mb-6 grid size-14 place-items-center rounded-full bg-white/[0.08]">
+          <div className="mx-auto mb-6 grid size-14 place-items-center rounded-full bg-white/[0.08]">
             <Sparkles className="size-6 text-white" />
           </div>
           <ScreenTitle title="Tudo pronto!" subtitle="Estamos criando seu acesso…" />
@@ -126,7 +126,17 @@ export function Onboarding({ defaultName, email }: { defaultName?: string; email
   }
 
   return (
-    <AuthShell>
+    <AuthShell
+      wide
+      onBack={
+        step > 0
+          ? () => {
+              setError(null);
+              setStep(step - 1);
+            }
+          : undefined
+      }
+    >
       <form onSubmit={next} className="space-y-7">
         <Stepper steps={STEPS} current={step} />
 
@@ -147,7 +157,7 @@ export function Onboarding({ defaultName, email }: { defaultName?: string; email
                 onChange={(e) => set({ name: e.target.value })}
               />
               <div>
-                <p className="mb-3 text-[13px] font-medium text-white/70">Qual é o seu cargo?</p>
+                <p className="mb-3 text-center text-[14px] text-white/60">Qual é o seu cargo?</p>
                 <ChoiceChips label="Cargo" options={ROLES} value={data.role} onChange={(v) => set({ role: v })} />
               </div>
               <TextField
@@ -178,11 +188,11 @@ export function Onboarding({ defaultName, email }: { defaultName?: string; email
                 onChange={(e) => set({ companyName: e.target.value })}
               />
               <div>
-                <p className="mb-3 text-[13px] font-medium text-white/70">Quantas pessoas vão usar?</p>
+                <p className="mb-3 text-center text-[14px] text-white/60">Quantas pessoas vão usar?</p>
                 <ChoiceChips label="Tamanho da equipe" options={SIZES} value={data.companySize} onChange={(v) => set({ companySize: v })} />
               </div>
               <div>
-                <p className="mb-3 text-[13px] font-medium text-white/70">Segmento</p>
+                <p className="mb-3 text-center text-[14px] text-white/60">Segmento</p>
                 <ChoiceChips label="Segmento" options={SEGMENTS} value={data.segment} onChange={(v) => set({ segment: v })} />
               </div>
             </>
@@ -193,7 +203,7 @@ export function Onboarding({ defaultName, email }: { defaultName?: string; email
               <ScreenTitle title="O que você quer resolver?" subtitle="Escolha quantos quiser." />
               <ChoiceChips label="Objetivos" multiple options={GOALS} value={data.goals as any} onChange={(v) => set({ goals: v })} />
               <div>
-                <p className="mb-3 text-[13px] font-medium text-white/70">Você já usa algum CRM?</p>
+                <p className="mb-3 text-center text-[14px] text-white/60">Você já usa algum CRM?</p>
                 <ChoiceChips label="CRM atual" options={CRMS} value={data.currentCrm} onChange={(v) => set({ currentCrm: v })} />
               </div>
               <div className="space-y-3 rounded-[18px] bg-white/[0.04] p-4 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06)]">
@@ -219,20 +229,6 @@ export function Onboarding({ defaultName, email }: { defaultName?: string; email
         {error && <Alert>{error}</Alert>}
 
         <div className="flex items-center gap-3">
-          {step > 0 && (
-            <Button
-              type="button"
-              variant="secondary"
-              className="w-[52px] shrink-0 px-0"
-              aria-label="Voltar"
-              onClick={() => {
-                setError(null);
-                setStep(step - 1);
-              }}
-            >
-              <ChevronLeft className="size-5" />
-            </Button>
-          )}
           <Button type="submit" variant={step === STEPS.length - 1 ? "iris" : "primary"} busy={busy}>
             {step === STEPS.length - 1 ? "Enviar pedido de acesso" : "Continuar"}
           </Button>
@@ -265,7 +261,7 @@ export function SignOutLink() {
   const { signOut } = useClerk();
   const router = useRouter();
   return (
-    <p>
+    <p className="text-center">
       <button
         type="button"
         onClick={async () => {
@@ -299,7 +295,7 @@ export function AccessPending({
   return (
     <AuthShell>
       <div className="animate-[fade-up_.4s_ease-out_both] space-y-6">
-        <div className="grid size-14 place-items-center rounded-full bg-white/[0.08]">
+        <div className="mx-auto grid size-14 place-items-center rounded-full bg-white/[0.08]">
           <Icon className={cn("size-6", pending ? "text-white" : "text-red-300")} />
         </div>
         <ScreenTitle
@@ -333,7 +329,7 @@ export function AccessPending({
             ))}
           </ol>
         )}
-        {email && <p className="text-[13px] text-white/40">Conta: {email}</p>}
+        {email && <p className="text-center text-[13px] text-white/40">Conta: {email}</p>}
         {pending && (
           <Button variant="secondary" onClick={() => router.refresh()}>
             Verificar de novo

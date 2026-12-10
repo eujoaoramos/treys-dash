@@ -6,8 +6,14 @@ import { nanoid } from "nanoid";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { clerkClient } from "@clerk/nextjs/server";
+import { requireAdmin } from "@/lib/adminAuth";
+import { supabaseServer } from "@/lib/supabase/server";
+
+// Toda action daqui é um endpoint POST público e usa a service-role key:
+// cada uma começa com requireAdmin() (o middleware só protege as páginas).
 
 export async function createClient(formData: FormData) {
+  await requireAdmin();
   const name = String(formData.get("name") || "").trim();
   const slug = String(formData.get("slug") || "")
     .trim()
@@ -43,18 +49,21 @@ export async function createClient(formData: FormData) {
 }
 
 export async function generateNewToken(clientId: string) {
+  await requireAdmin();
   const db = supabaseAdmin();
   await db.from("access_tokens").insert({ client_id: clientId, token: nanoid(24) });
   revalidatePath(`/admin/clients/${clientId}`);
 }
 
 export async function revokeToken(tokenId: string, clientId: string) {
+  await requireAdmin();
   const db = supabaseAdmin();
   await db.from("access_tokens").update({ revoked: true }).eq("id", tokenId);
   revalidatePath(`/admin/clients/${clientId}`);
 }
 
 export async function addAdAccount(clientId: string, formData: FormData) {
+  await requireAdmin();
   const metaAccountId = String(formData.get("meta_account_id") || "").trim();
   const label = String(formData.get("label") || "").trim() || null;
   if (!metaAccountId) throw new Error("Informe o ID da conta de anúncio.");
@@ -69,6 +78,7 @@ export async function addAdAccount(clientId: string, formData: FormData) {
 }
 
 export async function setImobileadLink(clientId: string, formData: FormData) {
+  await requireAdmin();
   const imobileadAccountId = String(formData.get("imobilead_account_id") || "").trim();
   // cada cliente tem o próprio login no Imobilead — guardamos a credencial
   // dele aqui, nunca uma chave global compartilhada entre clientes
@@ -107,6 +117,7 @@ function generateTempPassword() {
 }
 
 export async function createClientLogin(clientId: string, formData: FormData) {
+  await requireAdmin();
   const email = String(formData.get("email") || "")
     .trim()
     .toLowerCase();
@@ -144,6 +155,7 @@ export async function relinkClientUser(
   newClerkUserId: string,
   newEmail: string
 ) {
+  await requireAdmin();
   const db = supabaseAdmin();
   await db.from("client_users").delete().eq("id", oldClientUserId);
   const { error } = await db
@@ -155,6 +167,7 @@ export async function relinkClientUser(
 }
 
 export async function removeClientLogin(clientUserId: string, clientId: string) {
+  await requireAdmin();
   const db = supabaseAdmin();
   const { data: row } = await db
     .from("client_users")
@@ -170,6 +183,7 @@ export async function removeClientLogin(clientUserId: string, clientId: string) 
 }
 
 export async function deleteClient(clientId: string) {
+  await requireAdmin();
   const db = supabaseAdmin();
   const { error } = await db.from("clients").delete().eq("id", clientId);
   if (error) throw new Error(error.message);
@@ -177,12 +191,14 @@ export async function deleteClient(clientId: string) {
 }
 
 export async function syncNow(clientId: string) {
+  await requireAdmin();
   const result = await syncAllMetaAccounts(clientId);
   revalidatePath(`/admin/clients/${clientId}`);
   return result;
 }
 
 export async function logout() {
-  const db = supabaseAdmin();
+  const supabase = await supabaseServer();
+  await supabase.auth.signOut();
   redirect("/admin/login");
 }

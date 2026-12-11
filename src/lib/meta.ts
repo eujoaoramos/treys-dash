@@ -15,11 +15,19 @@
  * numa agência que administra as contas pelo próprio Business Manager.
  */
 
+import { AsyncLocalStorage } from "async_hooks";
+
 const API_VERSION = process.env.META_API_VERSION || "v21.0";
+
+/** Token do cliente (quando ele conectou a própria conta); senão usa o da agência. */
+const tokenScope = new AsyncLocalStorage<string>();
+export function withMetaToken<T>(token: string | null, fn: () => Promise<T>) {
+  return token ? tokenScope.run(token, fn) : fn();
+}
 const BASE_URL = `https://graph.facebook.com/${API_VERSION}`;
 
 function getToken() {
-  const token = process.env.META_ACCESS_TOKEN;
+  const token = tokenScope.getStore() || process.env.META_ACCESS_TOKEN;
   if (!token) throw new Error("META_ACCESS_TOKEN não configurado.");
   return token;
 }

@@ -4,6 +4,31 @@ import { FUNNEL_SALE, FUNNEL_SCHEDULED } from "@/lib/leadSources";
 import type { Lead } from "@/types";
 import type { Task } from "@/components/dashboard/AgendaView";
 import type { Goals, GoalsActual, RankRow } from "@/components/dashboard/GoalsView";
+import { metaConfigured, siteLeadEndpoint } from "@/lib/metaConnect";
+
+export type MetaIntegration = {
+  enabled: boolean;
+  ready: boolean; // migração rodada
+  connection: { name: string | null; business_id: string | null; status: string; expires_at: string | null; updated_at: string; ad_accounts: { id: string; account_id: string; name: string; status: number; currency: string }[] } | null;
+  pages: {
+    id: string;
+    page_id: string;
+    name: string | null;
+    picture_url: string | null;
+    subscribed: boolean;
+    has_token: boolean;
+    last_lead_at: string | null;
+    responsavel: string | null;
+    product: string | null;
+    field_map: Record<string, string>;
+    seen_fields: string[];
+    leads_count: number;
+    last_error: string | null;
+    checked_at: string | null;
+  }[];
+  enabledAccounts: string[];
+  siteEndpoint: string | null;
+};
 
 /**
  * Dados das ferramentas do portal (Agenda, Metas, preferências, contas).
@@ -20,14 +45,43 @@ export async function getWorkspaceData(clientId: string, leads: Lead[]) {
   const from = new Date(now.getTime() - 45 * 86_400_000).toISOString();
   const to = new Date(now.getTime() + 120 * 86_400_000).toISOString();
 
-  const [tasksRes, goalsRes, prefsRes, metaMonthRes, accountsRes, lastSyncRes] = await Promise.all([
+  const [tasksRes, goalsRes, prefsRes, metaMonthRes, accountsRes, lastSyncRes, connRes, pagesRes] = await Promise.all([
     db.from("tasks").select("id, title, kind, due_at, done, lead_id, notes").eq("client_id", clientId).gte("due_at", from).lte("due_at", to).order("due_at"),
     db.from("goals").select("leads, visits, sales, revenue").eq("client_id", clientId).eq("month", monthKey).maybeSingle(),
     db.from("dashboard_prefs").select("metrics").eq("client_id", clientId).maybeSingle(),
     db.from("metrics_daily").select("leads, spend").eq("client_id", clientId).gte("date", iso(monthStart)).lte("date", iso(monthEnd)),
     db.from("ad_accounts").select("id, meta_account_id, label, created_at").eq("client_id", clientId),
     db.from("metrics_daily").select("date").eq("client_id", clientId).order("date", { ascending: false }).limit(1).maybeSingle(),
+    db.from("meta_connections").select("fb_user_name, business_id, status, token_expires_at, updated_at, assets").eq("client_id", clientId).maybeSingle(),
+    db.from("meta_pages").select("*").eq("client_id", clientId).order("name"),
   ]);
+
+  const conn = connRes.data as any;
+  const meta: MetaIntegration = {
+    enabled: metaConfigured(),
+    ready: !connRes.error,
+    connection: conn
+      ? { name: conn.fb_user_name, business_id: conn.business_id, status: conn.status, expires_at: conn.token_expires_at, updated_at: conn.updated_at, ad_accounts: conn.assets?.ad_accounts || [] }
+      : null,
+    pages: ((pagesRes.data || []) as any[]).map((p) => ({
+      id: p.id,
+      page_id: p.page_id,
+      name: p.name,
+      picture_url: p.picture_url,
+      subscribed: p.subscribed,
+      has_token: Boolean(p.page_token_enc),
+      last_lead_at: p.last_lead_at,
+      responsavel: p.responsavel ?? null,
+      product: p.product ?? null,
+      field_map: p.field_map || {},
+      seen_fields: p.seen_fields || [],
+      leads_count: p.leads_count || 0,
+      last_error: p.last_error ?? null,
+      checked_at: p.checked_at ?? null,
+    })),
+    enabledAccounts: ((accountsRes.data || []) as any[]).map((a) => a.meta_account_id),
+    siteEndpoint: siteLeadEndpoint(clientId),
+  };
 
   // Resultado do mês: leads/investido da Meta + visitas/vendas/faturado do CRM
   const inMonth = (l: Lead) => new Date(l.created_at) >= monthStart;
@@ -66,6 +120,7 @@ export async function getWorkspaceData(clientId: string, leads: Lead[]) {
     metrics: (prefsRes.data?.metrics as string[] | undefined) || null,
     adAccounts: (accountsRes.data || []) as { id: string; meta_account_id: string; label: string | null; created_at: string }[],
     lastSync: (lastSyncRes.data as any)?.date as string | undefined,
+    meta,
     pendingToday: (tasksRes.data || []).filter((t: any) => !t.done && new Date(t.due_at) <= new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59)).length,
   };
 }

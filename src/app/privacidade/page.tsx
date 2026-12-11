@@ -41,7 +41,11 @@ export default function PrivacyPage() {
       <Section title="9. Cookies">
         <p>Usamos cookies essenciais para manter você conectado e proteger a conta. Não usamos cookies de publicidade no portal.</p>
       </Section>
-      <Section title="10. Contato e encarregado (DPO)">
+      <Section title="10. Integração com a Meta (Facebook e Instagram)">
+        <p>Se você conectar sua conta da Meta, acessamos apenas o que você autorizar no login: lista de páginas e contas de anúncio, métricas das campanhas e os leads enviados pelos formulários de anúncios das páginas que você ativar. Usamos esses dados só para mostrar seus resultados e colocar os leads no seu CRM.</p>
+        <p>Os tokens de acesso ficam criptografados e nunca são exibidos. Você pode desconectar a qualquer momento em Integrações, ou remover o app em Facebook › Configurações › Integrações comerciais. Para pedir a exclusão desses dados, remova o app no Facebook (a exclusão é feita automaticamente) ou escreva para o encarregado abaixo.</p>
+      </Section>
+      <Section title="11. Contato e encarregado (DPO)">
         <p>Encarregado de dados: [NOME] — [E-MAIL DO ENCARREGADO]. Podemos atualizar esta política; mudanças relevantes serão avisadas no portal ou por e-mail.</p>
       </Section>
     </LegalPage>

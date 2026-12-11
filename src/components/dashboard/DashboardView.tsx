@@ -139,7 +139,13 @@ export function DashboardView({
       {section === "metas" && (
         <GoalsView clientId={client.id} token={token} month={workspace.month} goals={workspace.goals} actual={workspace.actual} ranking={workspace.ranking} />
       )}
-      {section === "integracoes" && <IntegrationsView accounts={workspace.adAccounts} lastSync={workspace.lastSync} />}
+      {section === "integracoes" && (
+        <IntegrationsView clientId={client.id} token={token} accounts={workspace.adAccounts} lastSync={workspace.lastSync} meta={workspace.meta}
+          returnPath={href("integracoes")}
+          responsaveis={Array.from(new Set(leads.map((l) => l.responsavel?.trim()).filter(Boolean) as string[])).sort()}
+          products={Array.from(new Set(leads.map((l) => l.product?.trim()).filter(Boolean) as string[])).sort()}
+        />
+      )}
       {section === "perfil" && <ProfileView profile={profile} integrationsHref={href("integracoes")} />}
 
       {soonSection && (

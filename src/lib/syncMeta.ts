@@ -7,7 +7,9 @@ import {
   fetchCampaignDailyInsights,
   extractLeadCount,
   buildPermalink,
+  withMetaToken,
 } from "@/lib/meta";
+import { decryptToken } from "@/lib/metaConnect";
 import { format, subDays } from "date-fns";
 
 /**
@@ -20,9 +22,14 @@ import { format, subDays } from "date-fns";
  */
 export async function syncAllMetaAccounts(clientId?: string) {
   const db = supabaseAdmin();
-  let query = db.from("ad_accounts").select("id, client_id, meta_account_id");
-  if (clientId) query = query.eq("client_id", clientId);
-  const { data: accounts, error } = await query;
+  const load = (cols: string) => {
+    let q = db.from("ad_accounts").select(cols);
+    if (clientId) q = q.eq("client_id", clientId);
+    return q;
+  };
+  // com o token do cliente quando ele conectou a própria conta (migration_meta_connect)
+  let { data: accounts, error } = await load("id, client_id, meta_account_id, meta_connections(token_enc, status)");
+  if (error) ({ data: accounts, error } = await load("id, client_id, meta_account_id"));
 
   if (error) throw new Error(error.message);
 
@@ -31,9 +38,11 @@ export async function syncAllMetaAccounts(clientId?: string) {
 
   const results: Record<string, string> = {};
 
-  for (const acc of accounts || []) {
+  for (const acc of (accounts || []) as any[]) {
     try {
-      await syncAccount(db, acc, since, until);
+      const conn = (acc as any).meta_connections;
+      const token = conn?.token_enc && conn.status === "connected" ? decryptToken(conn.token_enc) : null;
+      await withMetaToken(token, () => syncAccount(db, acc, since, until));
       results[acc.meta_account_id] = "ok";
     } catch (e: any) {
       results[acc.meta_account_id] = `erro: ${e.message}`;

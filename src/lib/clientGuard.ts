@@ -29,7 +29,10 @@ export async function assertClientAccess(ctx: ClientCtx) {
     if (data) return { via: "token" as const, userId: null };
   }
 
-  const { userId } = await auth();
+  // fora das rotas com o middleware do Clerk o auth() lança erro: trata como sem login
+  const userId = await auth()
+    .then((a) => a.userId)
+    .catch(() => null);
   if (userId) {
     const { data } = await db
       .from("client_users")

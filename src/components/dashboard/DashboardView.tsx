@@ -1,4 +1,5 @@
-import { CreativesTable } from "./CreativesTable";
+import { AdsGrid } from "./AdsGrid";
+import { GoalBars } from "./GoalBars";
 import { DemographicsCharts } from "./DemographicsCharts";
 import { LeadCharts } from "./LeadCharts";
 import { VideoFunnel } from "./VideoFunnel";
@@ -155,6 +156,16 @@ export function DashboardView({
       {section === "painel" && (
         <div className="space-y-8">
           <SetupGuide hasAdAccount={workspace.adAccounts.length > 0} hasLeads={leads.length > 0} />
+          <GoalBars
+            goals={workspace.goals}
+            actual={workspace.actual}
+            crmLeadsMonth={leads.filter((l) => {
+              const d = new Date(l.created_at);
+              const n = new Date();
+              return d.getFullYear() === n.getFullYear() && d.getMonth() === n.getMonth();
+            }).length}
+            metasHref={href("metas")}
+          />
           <div>
             <FilterBar
               since={since}
@@ -175,10 +186,10 @@ export function DashboardView({
               <div className="space-y-8">
                 <MetricsGrid clientId={client.id} token={token} summary={summary} crmLeads={panelLeads.length} selected={workspace.metrics} />
                 <ConversionFunnel summary={summary} />
+                <AdsGrid creatives={creatives} leads={leads} />
+                <VideoFunnel {...videoTotals} />
                 <LeadCharts dailySeries={dailySeries} campaignRows={campaignRows} panelLeads={panelLeads} campaigns={campaigns} />
                 <DemographicsCharts breakdown={breakdown} />
-                <CreativesTable creatives={creatives} />
-                <VideoFunnel {...videoTotals} />
               </div>
             )}
           </div>

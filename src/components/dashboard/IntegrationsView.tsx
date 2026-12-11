@@ -16,7 +16,6 @@ const SOON = [
   { n: "WhatsApp Business", d: "Conversas viram leads, com a campanha de origem" },
   { n: "Instagram Direct", d: "Mensagens do perfil no mesmo lugar" },
   { n: "Google Ads", d: "Pesquisa e Performance Max no painel" },
-  { n: "Portais imobiliários", d: "ZAP, VivaReal, OLX e Imobilead" },
   { n: "RD Station", d: "Automação de marketing" },
   { n: "Zapier / webhooks", d: "Conecte com mais de 6.000 apps" },
 ];

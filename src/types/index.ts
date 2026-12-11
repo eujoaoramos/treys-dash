@@ -46,6 +46,20 @@ export type AdCreative = {
   permalink_url: string | null;
   spend: number;
   cost_per_lead: number | null;
+  // migration_ads_details (acumulado dos últimos 30 dias)
+  status?: string | null;
+  campaign_name?: string | null;
+  adset_id?: string | null;
+  adset_name?: string | null;
+  impressions?: number;
+  reach?: number;
+  clicks?: number;
+  leads?: number;
+  video_plays?: number;
+  video_p25?: number;
+  video_p50?: number;
+  video_p75?: number;
+  video_p95?: number;
 };
 
 export type Campaign = {
@@ -103,6 +117,21 @@ export type Lead = {
   status: "novo" | "agendado" | "compareceu" | "venda" | "perdido";
   value: number | null;
   created_at: string;
+  // origem detalhada (migration_meta_connect / migration_ads_details)
+  utm_source?: string | null;
+  utm_medium?: string | null;
+  utm_campaign?: string | null;
+  utm_content?: string | null;
+  utm_term?: string | null;
+  fbclid?: string | null;
+  gclid?: string | null;
+  landing_url?: string | null;
+  meta_campaign_id?: string | null;
+  meta_adset_id?: string | null;
+  meta_adset_name?: string | null;
+  meta_ad_id?: string | null;
+  meta_form_id?: string | null;
+  form_answers?: { q: string; a: string }[] | null;
 };
 
 /** Métricas já somadas, prontas para os cards do dashboard. */

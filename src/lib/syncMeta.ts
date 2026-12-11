@@ -148,9 +148,11 @@ async function syncAccount(
 
   // 5. Criativos (anúncios individuais), já marcados com o objetivo da campanha
   const ads = await fetchAdsWithCreatives(acc.meta_account_id, since, until);
+  const sum = (arr?: { value: string }[]) => (arr || []).reduce((t, x) => t + (parseInt(x.value, 10) || 0), 0);
   const creativeRows = ads.map((ad) => {
-    const spend = parseFloat(ad.insights?.data?.[0]?.spend || "0");
-    const leads = extractLeadCount(ad.insights?.data?.[0] || {});
+    const ins = ad.insights?.data?.[0] || {};
+    const spend = parseFloat(ins.spend || "0");
+    const leads = extractLeadCount(ins as any);
     return {
       client_id: acc.client_id,
       ad_account_id: acc.id,
@@ -163,9 +165,31 @@ async function syncAccount(
       spend,
       cost_per_lead: leads > 0 ? spend / leads : null,
       last_synced_at: new Date().toISOString(),
+      // migration_ads_details
+      status: ad.effective_status || null,
+      campaign_name: ad.campaign?.name || null,
+      adset_id: ad.adset?.id || null,
+      adset_name: ad.adset?.name || null,
+      impressions: parseInt(ins.impressions || "0", 10),
+      reach: parseInt(ins.reach || "0", 10),
+      clicks: parseInt(ins.clicks || "0", 10),
+      leads,
+      video_plays: sum(ins.video_play_actions),
+      video_p25: sum(ins.video_p25_watched_actions),
+      video_p50: sum(ins.video_p50_watched_actions),
+      video_p75: sum(ins.video_p75_watched_actions),
+      video_p95: sum(ins.video_p95_watched_actions),
     };
   });
-  if (creativeRows.length) {
-    await db.from("ad_creatives").upsert(creativeRows, { onConflict: "client_id,meta_ad_id" });
+
+  if (creativeRows.length > 0) {
+    const up = await db.from("ad_creatives").upsert(creativeRows, { onConflict: "client_id,meta_ad_id" });
+    if (up.error) {
+      // sem a migration_ads_details: grava só as colunas antigas
+      const basic = creativeRows.map(({ client_id, ad_account_id, meta_ad_id, meta_campaign_id, campaign_objective, name, thumbnail_url, permalink_url, spend, cost_per_lead, last_synced_at }) => ({
+        client_id, ad_account_id, meta_ad_id, meta_campaign_id, campaign_objective, name, thumbnail_url, permalink_url, spend, cost_per_lead, last_synced_at,
+      }));
+      await db.from("ad_creatives").upsert(basic, { onConflict: "client_id,meta_ad_id" });
+    }
   }
 }

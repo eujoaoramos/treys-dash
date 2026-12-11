@@ -240,34 +240,38 @@ export async function saveMetaLead(page: PageRow, leadgenId: string, lead: any) 
   }
 
   const ig = lead.platform === "ig";
-  const { data: saved, error } = await db
-    .from("leads")
-    .upsert(
-      {
-        client_id: page.client_id,
-        imobilead_lead_id: `meta_${leadgenId}`,
-        name,
-        phone: out.phone ? out.phone.replace(/[^\d+]/g, "") : null,
-        email: out.email,
-        product: out.product || page.product || null,
-        responsavel: page.responsavel || null,
-        channel: ig ? "instagram" : "facebook",
-        origin: ["Formulário instantâneo", lead.campaign_name].filter(Boolean).join(" · "),
-        campaign_id: campaignRef,
-        utm_source: ig ? "instagram" : "facebook",
-        utm_medium: lead.is_organic ? "organic" : "paid",
-        utm_campaign: lead.campaign_name || null,
-        utm_content: lead.ad_name || null,
-        meta_campaign_id: lead.campaign_id || null,
-        meta_adset_id: lead.adset_id || null,
-        meta_ad_id: lead.ad_id || null,
-        meta_form_id: lead.form_id || null,
-        created_at: lead.created_time ? new Date(lead.created_time).toISOString() : new Date().toISOString(),
-      },
-      { onConflict: "client_id,imobilead_lead_id", ignoreDuplicates: true },
-    )
-    .select("id")
-    .maybeSingle();
+  const row: Record<string, any> = {
+    client_id: page.client_id,
+    imobilead_lead_id: `meta_${leadgenId}`,
+    name,
+    phone: out.phone ? out.phone.replace(/[^\d+]/g, "") : null,
+    email: out.email,
+    product: out.product || page.product || null,
+    responsavel: page.responsavel || null,
+    channel: ig ? "instagram" : "facebook",
+    origin: ["Formulário instantâneo", lead.campaign_name].filter(Boolean).join(" · "),
+    campaign_id: campaignRef,
+    utm_source: ig ? "instagram" : "facebook",
+    utm_medium: lead.is_organic ? "organic" : "paid",
+    utm_campaign: lead.campaign_name || null,
+    utm_term: lead.adset_name || null,
+    utm_content: lead.ad_name || null,
+    meta_campaign_id: lead.campaign_id || null,
+    meta_adset_id: lead.adset_id || null,
+    meta_ad_id: lead.ad_id || null,
+    meta_form_id: lead.form_id || null,
+    created_at: lead.created_time ? new Date(lead.created_time).toISOString() : new Date().toISOString(),
+    // migration_ads_details
+    meta_adset_name: lead.adset_name || null,
+    form_answers: fields.filter((f) => f.values?.length).map((f) => ({ q: f.name, a: f.values.join(", ") })),
+  };
+  const upsert = (r: Record<string, any>) =>
+    db.from("leads").upsert(r, { onConflict: "client_id,imobilead_lead_id", ignoreDuplicates: true }).select("id").maybeSingle();
+  let { data: saved, error } = await upsert(row);
+  if (error && /meta_adset_name|form_answers/.test(error.message)) {
+    const { meta_adset_name, form_answers, ...basic } = row;
+    ({ data: saved, error } = await upsert(basic));
+  }
   if (error) throw new Error(error.message);
 
   if (saved?.id && notes.length) {

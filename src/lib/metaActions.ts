@@ -7,6 +7,12 @@ import { assertClientAccess, type ClientCtx } from "@/lib/clientGuard";
 import { FIELD_TARGETS, LEAD_FIELDS, PAGE_COLS, decryptToken, graph, graphAll, saveMetaLead } from "@/lib/metaConnect";
 import { syncAllMetaAccounts } from "@/lib/syncMeta";
 
+/** A inscrição na Meta é do app + página: só desinscreve se nenhum outro cliente usa a página. */
+async function pageUsedElsewhere(pageId: string, clientId: string) {
+  const { data } = await supabaseAdmin().from("meta_pages").select("id").eq("page_id", pageId).eq("subscribed", true).neq("client_id", clientId).limit(1);
+  return Boolean(data?.length);
+}
+
 /** Liga/desliga o recebimento de leads de formulário de uma página. */
 export async function setPageLeads(ctx: ClientCtx, pageRowId: string, on: boolean) {
   await assertClientAccess(ctx);
@@ -17,7 +23,7 @@ export async function setPageLeads(ctx: ClientCtx, pageRowId: string, on: boolea
   const token = decryptToken(p.page_token_enc);
   try {
     if (on) await graph(`/${p.page_id}/subscribed_apps`, token, { subscribed_fields: "leadgen" }, "POST");
-    else await graph(`/${p.page_id}/subscribed_apps`, token, {}, "DELETE");
+    else if (!(await pageUsedElsewhere(p.page_id, ctx.clientId))) await graph(`/${p.page_id}/subscribed_apps`, token, {}, "DELETE");
   } catch (e: any) {
     throw new Error(`A Meta recusou: ${e.message}`);
   }
@@ -51,8 +57,12 @@ export async function disconnectMeta(ctx: ClientCtx) {
   const db = supabaseAdmin();
   const { data: pages } = await db.from("meta_pages").select("page_id, page_token_enc, subscribed").eq("client_id", ctx.clientId);
   for (const p of pages || []) {
-    if (p.subscribed && p.page_token_enc) await graph(`/${p.page_id}/subscribed_apps`, decryptToken(p.page_token_enc), {}, "DELETE").catch(() => {});
+    if (p.subscribed && p.page_token_enc && !(await pageUsedElsewhere(p.page_id, ctx.clientId)))
+      await graph(`/${p.page_id}/subscribed_apps`, decryptToken(p.page_token_enc), {}, "DELETE").catch(() => {});
   }
+  // contas de anúncio que vieram desta conexão deixam de valer (o token some junto)
+  const { data: conn } = await db.from("meta_connections").select("id").eq("client_id", ctx.clientId).maybeSingle();
+  if (conn) await db.from("ad_accounts").delete().eq("client_id", ctx.clientId).eq("connection_id", conn.id);
   await db.from("meta_connections").delete().eq("client_id", ctx.clientId);
   revalidatePath("/", "layout");
 }

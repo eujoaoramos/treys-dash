@@ -203,6 +203,7 @@ export function LeadDrawer({
             <input className={fieldCls} placeholder="Detalhe (opcional) — ex.: formulário instantâneo" value={form.origin} onChange={(e) => set({ origin: e.target.value })} />
           </Group>
 
+          {!creating && lead && <Tracking lead={lead} />}
           {!creating && lead && <FollowUp ctx={ctx} lead={lead} />}
           {!creating && lead && <Notes ctx={ctx} leadId={lead.id} />}
 
@@ -234,6 +235,56 @@ function Group({ label, children }: { label: string; children: ReactNode }) {
       <div className="text-[12px] font-medium uppercase tracking-[0.06em] text-p-subtle">{label}</div>
       {children}
     </section>
+  );
+}
+
+/** De onde o lead veio: anúncio (campanha → conjunto → anúncio), UTMs e respostas do formulário. */
+function Tracking({ lead }: { lead: Lead }) {
+  const fromMeta = lead.imobilead_lead_id?.startsWith("meta_");
+  const rows: [string, string | null | undefined][] = [
+    ["Campanha", lead.utm_campaign],
+    ["Conjunto", lead.meta_adset_name || (fromMeta ? lead.utm_term : null)],
+    ["Anúncio", lead.utm_content],
+    ["Plataforma", lead.utm_source ? lead.utm_source[0].toUpperCase() + lead.utm_source.slice(1) : null],
+    ["Mídia", lead.utm_medium === "paid" ? "Paga" : lead.utm_medium === "organic" ? "Orgânica" : lead.utm_medium],
+    ...(!fromMeta ? ([["Termo", lead.utm_term]] as [string, string | null | undefined][]) : []),
+    ["Clique de anúncio", lead.fbclid ? "Meta (fbclid)" : lead.gclid ? "Google (gclid)" : null],
+    ["Formulário", lead.meta_form_id ? `ID ${lead.meta_form_id}` : null],
+  ];
+  const shown = rows.filter(([, v]) => v);
+  // nome, telefone e e-mail já estão no contato; aqui ficam as outras respostas
+  const BASIC = new Set(["full_name", "first_name", "last_name", "phone_number", "email", "whatsapp_number"]);
+  const answers = (lead.form_answers || []).filter((x) => x?.a && !BASIC.has(x.q.toLowerCase()));
+  if (!shown.length && !answers.length && !lead.landing_url) return null;
+  return (
+    <Group label="Rastreamento">
+      {shown.length > 0 && (
+        <dl className="divide-y divide-white/[0.06] overflow-hidden rounded-2xl border border-white/[0.06]">
+          {shown.map(([k, v]) => (
+            <div key={k} className="flex min-w-0 items-baseline gap-3 px-4 py-2.5">
+              <dt className="w-28 shrink-0 text-[12px] text-p-subtle">{k}</dt>
+              <dd className="min-w-0 flex-1 break-words text-[14px] text-p-fg2">{v}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {lead.landing_url && /^https?:\/\//.test(lead.landing_url) && (
+        <a href={lead.landing_url} target="_blank" rel="noreferrer" className="block truncate text-[13px] text-p-muted underline decoration-white/20 underline-offset-2 hover:text-p-fg">
+          Página de entrada: {lead.landing_url.replace(/^https?:\/\//, "")}
+        </a>
+      )}
+      {answers.length > 0 && (
+        <div className="space-y-2 rounded-2xl bg-white/[0.03] p-4">
+          <div className="text-[12px] text-p-subtle">Respostas do formulário</div>
+          {answers.map((x, i) => (
+            <div key={i} className="min-w-0">
+              <div className="text-[12px] text-p-muted first-letter:uppercase">{x.q.replace(/_/g, " ")}</div>
+              <div className="break-words text-[14px]">{x.a}</div>
+            </div>
+          ))}
+        </div>
+      )}
+    </Group>
   );
 }
 

@@ -64,13 +64,13 @@ export async function getDashboardData(
           .eq("client_id", clientId)
           .in("meta_campaign_id", metaCampaignIds.length ? metaCampaignIds : ["__none__"])
           .order("spend", { ascending: false })
-          .limit(10)
+          .limit(500)
       : db
           .from("ad_creatives")
           .select("*")
           .eq("client_id", clientId)
           .order("spend", { ascending: false })
-          .limit(10),
+          .limit(500),
     db.from("leads").select("*").eq("client_id", clientId).order("created_at", { ascending: false }),
     db.from("campaigns").select("id, name, objective").eq("client_id", clientId).order("name"),
   ]);

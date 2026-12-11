@@ -145,24 +145,58 @@ export type MetaAdCreative = {
   name: string;
   effective_status: string;
   campaign_id?: string;
+  campaign?: { name?: string };
+  adset?: { id?: string; name?: string };
   creative?: { thumbnail_url?: string; effective_object_story_id?: string };
-  insights?: { data: { spend?: string; actions?: { action_type: string; value: string }[] }[] };
+  insights?: {
+    data: {
+      spend?: string;
+      impressions?: string;
+      reach?: string;
+      clicks?: string;
+      actions?: { action_type: string; value: string }[];
+      video_play_actions?: { value: string }[];
+      video_p25_watched_actions?: { value: string }[];
+      video_p50_watched_actions?: { value: string }[];
+      video_p75_watched_actions?: { value: string }[];
+      video_p95_watched_actions?: { value: string }[];
+    }[];
+  };
 };
 
-/** Lista os anúncios (criativos) ativos de uma conta, com gasto acumulado no período. */
+/** Lista os anúncios de uma conta (todas as páginas), com as métricas acumuladas no período. */
 export async function fetchAdsWithCreatives(
   accountId: string,
   since: string,
   until: string
 ): Promise<MetaAdCreative[]> {
-  const json = await metaFetch(`/${accountId}/ads`, {
-    fields: `id,name,effective_status,campaign_id,creative{thumbnail_url,effective_object_story_id},insights.time_range(${JSON.stringify(
-      { since, until }
-    )}){spend,actions}`,
-    limit: "50",
-  });
-
-  return json.data as MetaAdCreative[];
+  const insightFields = [
+    "spend",
+    "impressions",
+    "reach",
+    "clicks",
+    "actions",
+    "video_play_actions",
+    "video_p25_watched_actions",
+    "video_p50_watched_actions",
+    "video_p75_watched_actions",
+    "video_p95_watched_actions",
+  ].join(",");
+  const out: MetaAdCreative[] = [];
+  let after: string | undefined;
+  for (let page = 0; page < 10; page++) {
+    const json = await metaFetch(`/${accountId}/ads`, {
+      fields: `id,name,effective_status,campaign_id,campaign{name},adset{id,name},creative{thumbnail_url,effective_object_story_id},insights.time_range(${JSON.stringify(
+        { since, until }
+      )}){${insightFields}}`,
+      limit: "100",
+      ...(after ? { after } : {}),
+    });
+    out.push(...((json.data || []) as MetaAdCreative[]));
+    after = json.paging?.cursors?.after;
+    if (!json.paging?.next || !after) break;
+  }
+  return out;
 }
 
 /** Monta a URL pública do post/anúncio a partir do story id, quando existir. */

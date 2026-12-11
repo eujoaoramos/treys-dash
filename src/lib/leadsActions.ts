@@ -1,6 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
+import { sendStageEvent } from "@/lib/capi";
 import { nanoid } from "nanoid";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { LEAD_CHANNELS } from "@/lib/leadSources";
@@ -70,6 +72,8 @@ export async function createLead(ctx: ClientCtx, input: LeadInput) {
     .single();
   if (error) throw new Error(error.message);
   revalidatePath("/", "layout");
+  // API de Conversões: evento da etapa inicial
+  after(() => sendStageEvent(data.id, data.stage));
   return data;
 }
 
@@ -85,6 +89,7 @@ export async function updateLead(ctx: ClientCtx, leadId: string, input: LeadInpu
   const { error } = await db.from("leads").update(patch).eq("id", leadId).eq("client_id", ctx.clientId);
   if (error) throw new Error(error.message);
   revalidatePath("/", "layout");
+  if (current && current.stage !== fields.stage) after(() => sendStageEvent(leadId, fields.stage));
 }
 
 /** Arrastar no Kanban: só muda a etapa. */
@@ -98,6 +103,7 @@ export async function moveLeadStage(ctx: ClientCtx, leadId: string, stage: strin
     .eq("client_id", ctx.clientId);
   if (error) throw new Error(error.message);
   revalidatePath("/", "layout");
+  after(() => sendStageEvent(leadId, stage));
 }
 
 export async function deleteLead(ctx: ClientCtx, leadId: string) {

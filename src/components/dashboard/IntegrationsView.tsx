@@ -8,6 +8,8 @@ import type { MetaIntegration } from "@/lib/workspace";
 import { disconnectMeta, setAdAccount, setPageLeads } from "@/lib/metaActions";
 import { btn } from "./ui";
 import { HealthChip, MetaPageSheet, pageHealth } from "./MetaPageSheet";
+import { CapiCard } from "./CapiCard";
+import type { CapiState } from "@/lib/workspace";
 import { cn } from "@/lib/utils";
 
 type Account = { id: string; meta_account_id: string; label: string | null; created_at: string };
@@ -49,6 +51,7 @@ export function IntegrationsView({
   returnPath,
   responsaveis = [],
   products = [],
+  capi,
 }: {
   clientId: string;
   token?: string;
@@ -58,6 +61,7 @@ export function IntegrationsView({
   returnPath: string;
   responsaveis?: string[];
   products?: string[];
+  capi?: CapiState;
 }) {
   const router = useRouter();
   const sp = useSearchParams();
@@ -249,6 +253,8 @@ export function IntegrationsView({
       {configuring && meta.pages.find((p) => p.id === configuring) && (
         <MetaPageSheet ctx={ctx} page={meta.pages.find((p) => p.id === configuring)!} responsaveis={responsaveis} products={products} onClose={() => setConfiguring(null)} />
       )}
+
+      {capi && <CapiCard ctx={ctx} capi={capi} />}
 
       {/* ---------------- SITE ---------------- */}
       <SiteCard endpoint={meta.ready ? meta.siteEndpoint : null} ready={meta.ready} />

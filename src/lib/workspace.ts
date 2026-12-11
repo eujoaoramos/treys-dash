@@ -30,6 +30,20 @@ export type MetaIntegration = {
   siteEndpoint: string | null;
 };
 
+export type CapiState = {
+  ready: boolean; // migration_capi rodada
+  config: { pixel_id: string; has_token: boolean; test_event_code: string | null; enabled: boolean; stage_events: Record<string, string> } | null;
+  health: {
+    total: number;
+    ok: number;
+    errors: number;
+    last_at: string | null;
+    last_24h: number;
+    byEvent: { event_name: string; ok: number; error: number }[];
+    recentErrors: { event_name: string; error: string | null; sent_at: string }[];
+  };
+};
+
 /**
  * Dados das ferramentas do portal (Agenda, Metas, preferências, contas).
  * Se a migração ainda não foi rodada, as consultas falham em silêncio e as
@@ -45,7 +59,8 @@ export async function getWorkspaceData(clientId: string, leads: Lead[]) {
   const from = new Date(now.getTime() - 45 * 86_400_000).toISOString();
   const to = new Date(now.getTime() + 120 * 86_400_000).toISOString();
 
-  const [tasksRes, goalsRes, prefsRes, metaMonthRes, accountsRes, lastSyncRes, connRes, pagesRes] = await Promise.all([
+  const since30 = new Date(now.getTime() - 30 * 86_400_000).toISOString();
+  const [tasksRes, goalsRes, prefsRes, metaMonthRes, accountsRes, lastSyncRes, connRes, pagesRes, capiRes, capiEvRes] = await Promise.all([
     db.from("tasks").select("id, title, kind, due_at, done, lead_id, notes").eq("client_id", clientId).gte("due_at", from).lte("due_at", to).order("due_at"),
     db.from("goals").select("leads, visits, sales, revenue").eq("client_id", clientId).eq("month", monthKey).maybeSingle(),
     db.from("dashboard_prefs").select("metrics").eq("client_id", clientId).maybeSingle(),
@@ -54,7 +69,32 @@ export async function getWorkspaceData(clientId: string, leads: Lead[]) {
     db.from("metrics_daily").select("date").eq("client_id", clientId).order("date", { ascending: false }).limit(1).maybeSingle(),
     db.from("meta_connections").select("fb_user_name, business_id, status, token_expires_at, updated_at, assets").eq("client_id", clientId).maybeSingle(),
     db.from("meta_pages").select("*").eq("client_id", clientId).order("name"),
+    db.from("capi_configs").select("pixel_id, token_enc, test_event_code, enabled, stage_events").eq("client_id", clientId).maybeSingle(),
+    db.from("capi_events").select("event_name, status, error, sent_at").eq("client_id", clientId).gte("sent_at", since30).order("sent_at", { ascending: false }).limit(2000),
   ]);
+
+  const evs = ((capiEvRes.data || []) as { event_name: string; status: string; error: string | null; sent_at: string }[]);
+  const byEvent = new Map<string, { event_name: string; ok: number; error: number }>();
+  evs.forEach((e) => {
+    const r = byEvent.get(e.event_name) || { event_name: e.event_name, ok: 0, error: 0 };
+    if (e.status === "ok") r.ok++;
+    else r.error++;
+    byEvent.set(e.event_name, r);
+  });
+  const cc = capiRes.data as any;
+  const capi: CapiState = {
+    ready: !capiRes.error,
+    config: cc ? { pixel_id: cc.pixel_id, has_token: Boolean(cc.token_enc), test_event_code: cc.test_event_code, enabled: cc.enabled, stage_events: cc.stage_events || {} } : null,
+    health: {
+      total: evs.length,
+      ok: evs.filter((e) => e.status === "ok").length,
+      errors: evs.filter((e) => e.status !== "ok").length,
+      last_at: evs[0]?.sent_at || null,
+      last_24h: evs.filter((e) => new Date(e.sent_at).getTime() > now.getTime() - 86_400_000).length,
+      byEvent: Array.from(byEvent.values()),
+      recentErrors: evs.filter((e) => e.status !== "ok").slice(0, 3).map((e) => ({ event_name: e.event_name, error: e.error, sent_at: e.sent_at })),
+    },
+  };
 
   const conn = connRes.data as any;
   const meta: MetaIntegration = {
@@ -121,6 +161,7 @@ export async function getWorkspaceData(clientId: string, leads: Lead[]) {
     adAccounts: (accountsRes.data || []) as { id: string; meta_account_id: string; label: string | null; created_at: string }[],
     lastSync: (lastSyncRes.data as any)?.date as string | undefined,
     meta,
+    capi,
     pendingToday: (tasksRes.data || []).filter((t: any) => !t.done && new Date(t.due_at) <= new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59)).length,
   };
 }

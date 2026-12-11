@@ -274,6 +274,9 @@ export async function saveMetaLead(page: PageRow, leadgenId: string, lead: any) 
   }
   if (error) throw new Error(error.message);
 
+  // API de Conversões: "Lead Inicial" para o lead novo
+  if (saved?.id) await import("@/lib/capi").then((m) => m.sendStageEvent(saved!.id, "sem_atendimento")).catch(() => {});
+
   if (saved?.id && notes.length) {
     await db.from("lead_notes").insert({ client_id: page.client_id, lead_id: saved.id, author: "Formulário da Meta", body: notes.join("\n") });
   }

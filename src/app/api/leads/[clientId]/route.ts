@@ -1,4 +1,5 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, after } from "next/server";
+import { sendStageEvent } from "@/lib/capi";
 import { nanoid } from "nanoid";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { verifySiteKey } from "@/lib/metaConnect";
@@ -96,6 +97,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ cli
     .select("id")
     .single();
   if (error) return NextResponse.json({ ok: false, error: "Não foi possível salvar." }, { status: 500, headers: cors });
+
+  after(() => sendStageEvent(lead.id, "sem_atendimento"));
 
   const message = s("message", "mensagem");
   if (message) await db.from("lead_notes").insert({ client_id: clientId, lead_id: lead.id, author: "Site", body: message });

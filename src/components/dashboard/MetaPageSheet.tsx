@@ -30,6 +30,8 @@ const AUTO_LABEL: Record<string, string> = {
   phone_number: "Telefone",
   telefone: "Telefone",
   whatsapp: "Telefone",
+  whatsapp_number: "Telefone",
+  numero_de_whatsapp: "Telefone",
   celular: "Telefone",
   email: "E-mail",
 };

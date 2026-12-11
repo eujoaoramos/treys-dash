@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { assertClientAccess, type ClientCtx } from "@/lib/clientGuard";
 import { FIELD_TARGETS, LEAD_FIELDS, PAGE_COLS, decryptToken, graph, graphAll, saveMetaLead } from "@/lib/metaConnect";
@@ -36,7 +37,8 @@ export async function setAdAccount(ctx: ClientCtx, metaAccountId: string, on: bo
       .from("ad_accounts")
       .upsert({ client_id: ctx.clientId, meta_account_id: acc.id, label: acc.name, connection_id: conn.id }, { onConflict: "client_id,meta_account_id" });
     if (error) throw new Error(error.message);
-    syncAllMetaAccounts(ctx.clientId).catch(() => {});
+    // sincroniza logo depois de responder, sem ser interrompido pela Vercel
+    after(() => syncAllMetaAccounts(ctx.clientId).catch((e) => console.error("[meta sync]", e?.message)));
   } else {
     await db.from("ad_accounts").delete().eq("client_id", ctx.clientId).eq("meta_account_id", acc.id).eq("connection_id", conn.id);
   }

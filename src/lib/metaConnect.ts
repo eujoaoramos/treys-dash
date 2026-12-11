@@ -194,6 +194,8 @@ const AUTO: Record<string, "name" | "first" | "last" | "phone" | "email"> = {
   phone_number: "phone",
   telefone: "phone",
   whatsapp: "phone",
+  whatsapp_number: "phone",
+  numero_de_whatsapp: "phone",
   celular: "phone",
   email: "email",
   "e-mail": "email",

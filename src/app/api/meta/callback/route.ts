@@ -36,15 +36,51 @@ export async function GET(req: NextRequest) {
       info = await debugToken(token);
     }
 
-    const me = await graph<{ id: string; name?: string; client_business_id?: string }>("/me", token, {
-      fields: info.type === "SYSTEM_USER" ? "id,name,client_business_id" : "id,name",
+    // cada passo com alternativa: tokens de usuário do sistema (Login for Business)
+    // não aceitam todos os edges que um token de usuário comum aceita
+    const step = async <T,>(label: string, ...tries: (() => Promise<T>)[]) => {
+      let last: any;
+      for (const t of tries) {
+        try {
+          return await t();
+        } catch (e) {
+          last = e;
+        }
+      }
+      throw new Error(`${label}: ${last?.message || "erro desconhecido"}`);
+    };
+
+    const me = await step<{ id: string; name?: string; client_business_id?: string }>(
+      "Perfil",
+      () => graph("/me", token, { fields: "id,name,client_business_id" }),
+      () => graph("/me", token, { fields: "id,name" }),
+    );
+
+    const AD_FIELDS = { fields: "id,account_id,name,account_status,currency" };
+    // contas de anúncio são opcionais: se a Meta recusar, a conexão continua
+    const adAccounts = await step<any[]>(
+      "Contas de anúncio",
+      () => graphAll<any>("/me/adaccounts", token, AD_FIELDS),
+      () => graphAll<any>(`/${me.id}/assigned_ad_accounts`, token, AD_FIELDS),
+      () => (me.client_business_id ? graphAll<any>(`/${me.client_business_id}/client_ad_accounts`, token, AD_FIELDS) : Promise.reject(new Error("sem portfólio"))),
+    ).catch((e) => {
+      console.error("[meta callback]", e.message);
+      return [] as any[];
     });
 
-    const adAccounts =
-      info.type === "SYSTEM_USER"
-        ? await graphAll<any>(`/${me.id}/assigned_ad_accounts`, token, { fields: "id,account_id,name,account_status,currency" })
-        : await graphAll<any>("/me/adaccounts", token, { fields: "id,account_id,name,account_status,currency" });
-    const pages = await graphAll<any>("/me/accounts", token, { fields: "id,name,access_token,picture{url}" });
+    const PAGE_FIELDS = { fields: "id,name,access_token,picture{url}" };
+    const pages = await step<any[]>(
+      "Páginas",
+      () => graphAll<any>("/me/accounts", token, PAGE_FIELDS),
+      () => graphAll<any>(`/${me.id}/accounts`, token, PAGE_FIELDS),
+      () => graphAll<any>(`/${me.id}/assigned_pages`, token, PAGE_FIELDS),
+    );
+    for (const p of pages) {
+      if (p.access_token) continue;
+      try {
+        p.access_token = (await graph<{ access_token?: string }>(`/${p.id}`, token, { fields: "access_token" })).access_token;
+      } catch {}
+    }
 
     const db = supabaseAdmin();
     const { userId } = await auth();
